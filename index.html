@@ -1,263 +1,350 @@
-    <button class="btn" id="showLogin">Đăng nhập</button>
-    <button class="btn secondary" id="showRegister">Đăng ký</button>
-  </div>
 
-  <form id="loginForm">
-    <h3>Đăng nhập</h3>
+/* =========================================
+   CLASSMASTER 2.0 - MODERN UI
+========================================= */
 
-    <div class="field">
-      <label>Email</label>
-      <input id="loginEmail" type="email" required>
-    </div>
-
-    <div class="field">
-      <label>Mật khẩu</label>
-      <input id="loginPassword" type="password" required>
-    </div>
-
-    <button class="btn full">Đăng nhập</button>
-  </form>
-
-  <form id="registerForm" class="hidden">
-    <h3>Tạo tài khoản mới</h3>
-
-    <div class="field">
-      <label>Họ và tên</label>
-      <input id="registerName" required>
-    </div>
-
-    <div class="field">
-      <label>Email</label>
-      <input id="registerEmail" type="email" required>
-    </div>
-
-    <div class="field">
-      <label>Mật khẩu</label>
-      <input id="registerPassword" type="password"
-             minlength="8" required>
-    </div>
-
-    <div class="field">
-      <label>Xác nhận mật khẩu</label>
-      <input id="confirmPassword" type="password"
-             minlength="8" required>
-    </div>
-
-    <button class="btn full">Đăng ký</button>
-  </form>
-
-  <p id="authMessage" role="status"></p>
-</div>
-</section>
-
-<!-- =====================================
-     GIAO DIỆN CHÍNH
-===================================== -->
-
-<div id="app" class="layout hidden">
-
-<aside class="sidebar">
-  <div class="brand">🎓 ClassMaster</div>
-
-  <div class="nav-list">
-    <button class="nav-btn active" data-page="dashboard">
-      🏠 Tổng quan
-    </button>
-
-    <button class="nav-btn" data-page="students">
-      👨‍🎓 Học sinh
-    </button>
-
-    <button class="nav-btn" data-page="grades">
-      📊 Quản lý điểm
-    </button>
-
-    <button class="nav-btn" data-page="leaves">
-      📝 Giấy xin phép
-    </button>
-
-    <button class="nav-btn" data-page="fund">
-      💰 Quỹ lớp
-    </button>
-
-    <button class="nav-btn" data-page="conduct">
-      ⭐ Hạnh kiểm
-    </button>
-
-    <button class="nav-btn" data-page="groups">
-      🏆 Thi đua 4 tổ
-    </button>
-
-    <button class="nav-btn hidden" id="adminNav"
-            data-page="admin">
-      ⚙️ Quản trị
-    </button>
-  </div>
-</aside>
-
-<main class="main">
-
-<header class="topbar">
-  <h2 id="pageTitle">Tổng quan</h2>
-
-  <div class="actions">
-    <span id="userRole" class="badge"></span>
-    <button class="btn secondary small" id="logoutBtn">
-      Đăng xuất
-    </button>
-  </div>
-</header>
-
-<div class="content">
-  <div class="notice">
-    ClassMaster – Hệ thống quản lý lớp học.
-    Bản hiện tại lưu dữ liệu trên trình duyệt.
-  </div>
-
-  <div id="pageContent"></div>
-</div>
-
-</main>
-</div>
-
-<script>
-"use strict";
-
-// ========================================
-// 1. CẤU HÌNH VÀ DỮ LIỆU
-// ========================================
-
-// Email ADMIN cố định.
-// Giữ lại tài khoản ADMIN cũ để không làm mất quyền đã có.
-const ADMIN_EMAILS = [
-  "anhduydl2012@gmail.com",
-  "vietnammuonnam234567900@gmail.com"
-];
-
-const USERS_KEY = "classmaster_users_v3";
-const DATA_KEY = "classmaster_data_v3";
-
-let currentUser = null;
-let currentPage = "dashboard";
-let editingStudentId = null;
-
-const defaultData = {
-  students: [],
-  grades: [],
-  leaves: [],
-  funds: [],
-  conduct: [],
-  teachers: [],
-  groupLeaders: {},
-  groupColumns: {
-    1: [],
-    2: [],
-    3: [],
-    4: []
-  },
-  weeklyRecords: []
-};
-
-function uid(){
-  return Date.now().toString(36) +
-    Math.random().toString(36).slice(2,8);
+:root {
+  --primary: #2563eb;
+  --primary-dark: #1d4ed8;
+  --primary-light: #eff6ff;
+  --bg: #f4f7fb;
+  --surface: #ffffff;
+  --text: #172033;
+  --muted: #64748b;
+  --border: #e2e8f0;
+  --success: #16a34a;
+  --danger: #dc2626;
+  --radius: 14px;
+  --shadow: 0 5px 20px rgba(15, 23, 42, .06);
 }
 
-function loadUsers(){
-  try{
-    return JSON.parse(
-      localStorage.getItem(USERS_KEY) || "[]"
-    );
-  }catch{
-    return [];
+* {
+  box-sizing: border-box;
+  margin: 0;
+  padding: 0;
+}
+
+body {
+  font-family: "Segoe UI", Arial, sans-serif;
+  background: var(--bg);
+  color: var(--text);
+  font-size: 14px;
+}
+
+button, input, select, textarea {
+  font: inherit;
+}
+
+button {
+  cursor: pointer;
+  transition: .2s ease;
+}
+
+/* GENERAL */
+
+.hidden {
+  display: none !important;
+}
+
+h2 {
+  font-size: 23px;
+  font-weight: 750;
+}
+
+h3 {
+  font-size: 19px;
+  margin-bottom: 20px;
+}
+
+label {
+  display: block;
+  font-weight: 600;
+  margin-bottom: 8px;
+  color: #334155;
+}
+
+.field {
+  margin-bottom: 17px;
+}
+
+input, select, textarea {
+  width: 100%;
+  padding: 12px 14px;
+  border: 1px solid var(--border);
+  border-radius: 10px;
+  background: white;
+  outline: none;
+  color: var(--text);
+  transition: .2s;
+}
+
+input:focus, select:focus, textarea:focus {
+  border-color: var(--primary);
+  box-shadow: 0 0 0 3px rgba(37, 99, 235, .12);
+}
+
+/* BUTTONS */
+
+.btn {
+  border: none;
+  background: var(--primary);
+  color: white;
+  padding: 11px 19px;
+  border-radius: 10px;
+  font-weight: 650;
+}
+
+.btn:hover {
+  background: var(--primary-dark);
+  transform: translateY(-1px);
+}
+
+.btn.secondary {
+  background: #eaf0f8;
+  color: #334155;
+}
+
+.btn.secondary:hover {
+  background: #dce6f3;
+}
+
+.btn.full {
+  width: 100%;
+}
+
+.btn.small {
+  padding: 8px 13px;
+  font-size: 13px;
+}
+
+/* AUTHENTICATION */
+
+#auth {
+  min-height: 100vh;
+  display: flex;
+  justify-content: center;
+  align-items: center;
+  padding: 24px;
+  background:
+    radial-gradient(circle at top left, #dbeafe, transparent 40%),
+    linear-gradient(135deg, #f8fbff, #eaf1fc);
+}
+
+.auth-card {
+  width: 100%;
+  max-width: 440px;
+  padding: 36px;
+  background: white;
+  border-radius: 22px;
+  box-shadow: 0 20px 60px rgba(30, 64, 175, .12);
+}
+
+.auth-card h2 {
+  text-align: center;
+  margin-bottom: 10px;
+}
+
+.auth-card p {
+  color: var(--muted);
+  text-align: center;
+  margin-bottom: 24px;
+}
+
+#authMessage {
+  margin-top: 15px;
+  font-weight: 600;
+  text-align: center;
+}
+
+#loginForm, #registerForm {
+  margin-top: 25px;
+}
+
+/* MAIN LAYOUT */
+
+.layout {
+  min-height: 100vh;
+  display: flex;
+}
+
+.sidebar {
+  width: 255px;
+  flex-shrink: 0;
+  background: #111d35;
+  color: white;
+  padding: 25px 16px;
+  display: flex;
+  flex-direction: column;
+}
+
+.brand {
+  font-size: 23px;
+  font-weight: 800;
+  padding: 8px 12px 30px;
+  letter-spacing: -.5px;
+}
+
+.nav-list {
+  display: flex;
+  flex-direction: column;
+  gap: 7px;
+}
+
+.nav-btn {
+  width: 100%;
+  border: none;
+  background: transparent;
+  color: #b9c6dc;
+  padding: 13px 14px;
+  border-radius: 10px;
+  text-align: left;
+  font-size: 14px;
+  font-weight: 600;
+}
+
+.nav-btn:hover {
+  background: rgba(255,255,255,.09);
+  color: white;
+}
+
+.nav-btn.active {
+  background: #2563eb;
+  color: white;
+  box-shadow: 0 5px 15px rgba(37,99,235,.3);
+}
+
+/* MAIN CONTENT */
+
+.main {
+  flex: 1;
+  min-width: 0;
+}
+
+.topbar {
+  min-height: 76px;
+  background: white;
+  border-bottom: 1px solid var(--border);
+  padding: 15px 30px;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 15px;
+  position: sticky;
+  top: 0;
+  z-index: 10;
+}
+
+.actions {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+}
+
+.badge {
+  background: var(--primary-light);
+  color: var(--primary);
+  border-radius: 20px;
+  padding: 7px 13px;
+  font-weight: 700;
+}
+
+.content {
+  padding: 28px;
+  max-width: 1500px;
+  margin: auto;
+}
+
+.notice {
+  background: #eff6ff;
+  border: 1px solid #bfdbfe;
+  color: #1e40af;
+  padding: 15px 18px;
+  border-radius: 12px;
+  margin-bottom: 25px;
+  line-height: 1.6;
+}
+
+/* CARDS AND TABLES */
+
+.card {
+  background: white;
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  padding: 22px;
+  box-shadow: var(--shadow);
+  margin-bottom: 20px;
+}
+
+table {
+  width: 100%;
+  border-collapse: collapse;
+  background: white;
+  border-radius: 12px;
+  overflow: hidden;
+}
+
+th {
+  background: #f1f5f9;
+  color: #334155;
+  font-weight: 700;
+  text-align: left;
+}
+
+th, td {
+  padding: 13px 15px;
+  border-bottom: 1px solid var(--border);
+}
+
+tr:hover td {
+  background: #f8fafc;
+}
+
+/* RESPONSIVE */
+
+@media (max-width: 850px) {
+  .sidebar {
+    width: 210px;
+  }
+
+  .content {
+    padding: 20px;
   }
 }
 
-function saveUsers(users){
-  localStorage.setItem(
-    USERS_KEY,
-    JSON.stringify(users)
-  );
-}
-
-function loadData(){
-  try{
-    const old = JSON.parse(
-      localStorage.getItem(DATA_KEY) || "{}"
-    );
-
-    return {
-      ...defaultData,
-      ...old,
-
-      groupLeaders: old.groupLeaders || {},
-
-      groupColumns: {
-        1: [],
-        2: [],
-        3: [],
-        4: [],
-        ...(old.groupColumns || {})
-      },
-
-      weeklyRecords: old.weeklyRecords || []
-    };
-
-  }catch{
-    return JSON.parse(JSON.stringify(defaultData));
-  }
-}
-
-let db = loadData();
-
-function saveData(){
-  localStorage.setItem(
-    DATA_KEY,
-    JSON.stringify(db)
-  );
-}
-
-// ========================================
-// 2. PHÂN QUYỀN
-// ========================================
-
-function isAdmin(){
-  return !!currentUser &&
-    ADMIN_EMAILS.includes(currentUser.email);
-}
-
-function isTeacher(){
-  return !!currentUser &&
-    (isAdmin() ||
-    db.teachers.includes(currentUser.email));
-}
-
-function leaderGroup(){
-  if(!currentUser) return null;
-
-  for(let group=1;group<=4;group++){
-    if(db.groupLeaders[group] === currentUser.email){
-      return group;
-    }
+@media (max-width: 650px) {
+  .layout {
+    flex-direction: column;
   }
 
-  return null;
-}
-
-function isGroupLeader(){
-  return leaderGroup() !== null;
-}
-
-function canManageGroup(group){
-  return isAdmin() ||
-    isTeacher() ||
-    Number(leaderGroup()) === Number(group);
-}
-
-function requireAdmin(){
-  if(!isAdmin()){
-    alert("Chỉ ADMIN mới có quyền thực hiện chức năng này.");
-    return false;
+  .sidebar {
+    width: 100%;
+    padding: 12px;
   }
 
-  return true;
+  .brand {
+    padding: 8px 10px 15px;
+  }
+
+  .nav-list {
+    flex-direction: row;
+    overflow-x: auto;
+    padding-bottom: 8px;
+  }
+
+  .nav-btn {
+    width: auto;
+    white-space: nowrap;
+  }
+
+  .topbar {
+    padding: 14px;
+  }
+
+  .content {
+    padding: 15px;
+  }
+
+  .auth-card {
+    padding: 25px 20px;
+  }
+}
