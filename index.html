@@ -4,7 +4,11 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>ClassMaster 2.1</title>
+<title>ClassMaster 2.3</title>
+
+<script src="https://cdn.jsdelivr.net/npm/xlsx/dist/xlsx.full.min.js"></script>
+<script src="https://unpkg.com/mammoth/mammoth.browser.min.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.min.js"></script>
 
 <style>
 :root{
@@ -27,8 +31,6 @@ label{display:block;font-size:13px;font-weight:650;margin:13px 0 6px}
 h2,h3{margin-top:0}
 .muted{color:var(--muted)}
 .small{font-size:12px}
-
-/* AUTH */
 #auth{min-height:100vh;display:grid;place-items:center;padding:20px;background:linear-gradient(135deg,#dbeafe,#f8fafc)}
 .auth-card{width:100%;max-width:430px;background:white;padding:32px;border-radius:18px;box-shadow:0 15px 50px #1e3a8a20}
 .logo{font-size:25px;font-weight:800;color:var(--navy)}
@@ -36,8 +38,6 @@ h2,h3{margin-top:0}
 .auth-tabs button{flex:1}
 .auth-card form>button{width:100%;margin-top:20px}
 #authMessage{color:var(--red);font-size:13px;min-height:18px}
-
-/* LAYOUT */
 .layout{display:flex;min-height:100vh}
 .sidebar{width:245px;flex-shrink:0;background:var(--navy);color:white;padding:22px 14px}
 .brand{font-size:23px;font-weight:800;padding:10px;margin-bottom:25px}
@@ -51,15 +51,13 @@ h2,h3{margin-top:0}
 .role{background:#eaf1ff;color:#1d4ed8;padding:7px 12px;border-radius:20px;font-size:12px;font-weight:bold}
 .content{padding:24px;max-width:1500px;margin:auto}
 .notice{padding:14px 16px;background:#eaf2ff;color:#1e40af;border-radius:10px;margin-bottom:20px}
-
-/* CONTENT */
 .panel,.stat{background:white;border:1px solid var(--border);border-radius:13px;padding:19px;box-shadow:0 3px 12px #0f172a08;margin-bottom:18px}
 .panel h3{margin-bottom:16px}
 .stats{display:grid;grid-template-columns:repeat(4,1fr);gap:14px;margin-bottom:20px}
 .stat small{color:var(--muted)}
 .stat strong{display:block;font-size:26px;margin-top:9px}
 .grid2{display:grid;grid-template-columns:1fr 1fr;gap:15px}
-.toolbar{display:flex;gap:9px;flex-wrap:wrap;margin-bottom:15px}
+.toolbar{display:flex;gap:9px;flex-wrap:wrap;margin-bottom:15px;align-items:center}
 .toolbar input{max-width:280px}
 .toolbar select{max-width:180px}
 .form-grid{display:grid;grid-template-columns:1fr 1fr;gap:0 14px}
@@ -75,7 +73,14 @@ tr:hover td{background:#f8fafc}
 .tag{display:inline-block;padding:5px 9px;background:#eaf1ff;color:#1d4ed8;border-radius:20px;font-size:11px;font-weight:bold}
 textarea{min-height:75px;resize:vertical}
 hr{border:0;border-top:1px solid var(--border);margin:18px 0}
-
+.file-box{border:2px dashed #cbd5e1;padding:20px;border-radius:12px;background:#f8fafc}
+.file-box input{background:white}
+.preview-row{display:flex;gap:8px;align-items:center}
+.preview-row input{width:auto}
+.good{color:#15803d;font-weight:600}
+.bad{color:#dc2626;font-weight:600}
+.member-card{border:1px solid var(--border);padding:12px;border-radius:9px;margin:7px 0}
+.member-card button{padding:6px 9px;font-size:12px}
 @media(max-width:900px){
  .sidebar{width:210px}
  .stats{grid-template-columns:repeat(2,1fr)}
@@ -103,7 +108,7 @@ hr{border:0;border-top:1px solid var(--border);margin:18px 0}
 <section id="auth">
  <div class="auth-card">
   <div class="logo">🎓 ClassMaster</div>
-  <p class="muted">Hệ thống quản lý lớp học</p>
+  <p class="muted">Hệ thống quản lý lớp học 2.3</p>
 
   <div class="auth-tabs">
    <button id="showLogin">Đăng nhập</button>
@@ -143,6 +148,7 @@ hr{border:0;border-top:1px solid var(--border);margin:18px 0}
   <nav class="nav-list">
    <button class="nav-btn active" data-page="dashboard">🏠 Tổng quan</button>
    <button class="nav-btn" data-page="students">👨‍🎓 Học sinh</button>
+   <button class="nav-btn" data-page="assignment">👥 Phân chia tổ</button>
    <button class="nav-btn" data-page="grades">📊 Quản lý điểm</button>
    <button class="nav-btn" data-page="leaves">📝 Giấy xin phép</button>
    <button class="nav-btn" data-page="fund">💰 Quỹ lớp</button>
@@ -162,7 +168,7 @@ hr{border:0;border-top:1px solid var(--border);margin:18px 0}
    </div>
   </header>
   <div class="content">
-   <div class="notice">ClassMaster 2.1 – Hệ thống quản lý lớp học.</div>
+   <div class="notice">ClassMaster 2.3 – Hệ thống quản lý lớp học.</div>
    <div id="pageContent"></div>
   </div>
  </main>
@@ -186,6 +192,7 @@ const DATA_KEY="classmaster_data_v3";
 const TITLES={
  dashboard:"Tổng quan",
  students:"Học sinh",
+ assignment:"Phân chia tổ",
  grades:"Quản lý điểm",
  leaves:"Giấy xin phép",
  fund:"Quỹ lớp",
@@ -197,6 +204,7 @@ const TITLES={
 const PAGES={
  dashboard:dashboardPage,
  students:studentsPage,
+ assignment:assignmentPage,
  grades:gradesPage,
  leaves:leavesPage,
  fund:fundPage,
@@ -208,9 +216,18 @@ const PAGES={
 function freshData(){
  return {
   students:[],grades:[],leaves:[],funds:[],
-  conduct:[],teachers:[],groupLeaders:{},
+  conduct:[],teachers:[],
+  groupLeaders:{},
+  groupDeputies:{},
   groupColumns:{1:[],2:[],3:[],4:[]},
   weeklyRecords:[],
+  positions:{
+   president:"",
+   viceLabor:"",
+   viceStudy:"",
+   viceDiscipline:"",
+   redStars:[]
+  },
   settings:{className:"Lớp của tôi"}
  };
 }
@@ -218,6 +235,7 @@ function freshData(){
 let currentUser=null;
 let currentPage="dashboard";
 let db=loadData();
+let pendingImport=[];
 
 /* ==================================
    2. DỮ LIỆU
@@ -252,12 +270,15 @@ function loadData(){
   });
 
   data.groupLeaders=data.groupLeaders||{};
+  data.groupDeputies=data.groupDeputies||{};
   data.groupColumns={...base.groupColumns,...(data.groupColumns||{})};
+  data.positions={...base.positions,...(data.positions||{})};
+  data.positions.redStars=Array.isArray(data.positions.redStars)?data.positions.redStars:[];
   data.settings={...base.settings,...(data.settings||{})};
 
   return data;
  }catch(error){
-  console.error("Load data error:",error);
+  console.error(error);
   return freshData();
  }
 }
@@ -266,7 +287,7 @@ function saveData(){
  try{
   localStorage.setItem(DATA_KEY,JSON.stringify(db));
  }catch(error){
-  alert("Không thể lưu dữ liệu. Có thể bộ nhớ trình duyệt đã đầy.");
+  alert("Không thể lưu dữ liệu. Bộ nhớ trình duyệt có thể đã đầy.");
  }
 }
 
@@ -285,6 +306,10 @@ function today(){
  return new Date().toISOString().slice(0,10);
 }
 
+function findStudent(name){
+ return db.students.find(s=>s.name===name);
+}
+
 /* ==================================
    3. PHÂN QUYỀN
 ================================== */
@@ -297,11 +322,10 @@ function isAdmin(){
 }
 
 function isTeacher(){
- return isAdmin()||
- (!!currentUser&&(
+ return isAdmin()||!!currentUser&&(
   currentUser.role==="GVCN"||
   db.teachers.includes(currentUser.email)
- ));
+ );
 }
 
 function leaderGroup(){
@@ -312,15 +336,46 @@ function leaderGroup(){
  return null;
 }
 
+function deputyGroup(){
+ if(!currentUser)return null;
+ for(let i=1;i<=4;i++){
+  if(db.groupDeputies[i]===currentUser.email)return i;
+ }
+ return null;
+}
+
+function hasPosition(key){
+ return !!currentUser&&db.positions[key]===currentUser.email;
+}
+
+function isRedStar(){
+ return !!currentUser&&db.positions.redStars.includes(currentUser.email);
+}
+
 function roleName(){
  if(isAdmin())return "ADMIN";
  if(isTeacher())return "GVCN";
+ if(hasPosition("president"))return "LỚP TRƯỞNG";
+ if(hasPosition("viceLabor"))return "LP LAO ĐỘNG";
+ if(hasPosition("viceStudy"))return "LP HỌC TẬP";
+ if(hasPosition("viceDiscipline"))return "LP KỈ LUẬT";
+ if(isRedStar())return "SAO ĐỎ";
  if(leaderGroup())return "TỔ TRƯỞNG";
- return "USER";
+ if(deputyGroup())return "TỔ PHÓ";
+ return "HỌC SINH";
 }
 
 function canEdit(){
  return isTeacher();
+}
+
+function canManageGroup(){
+ return isTeacher()||hasPosition("president")||
+ !!leaderGroup()||!!deputyGroup();
+}
+
+function canRecordConduct(){
+ return isTeacher()||isRedStar()||hasPosition("viceDiscipline");
 }
 
 /* ==================================
@@ -344,15 +399,13 @@ $("registerForm").onsubmit=function(e){
  const name=$("registerName").value.trim();
  const email=$("registerEmail").value.trim().toLowerCase();
  const password=$("registerPassword").value;
- const confirm=$("confirmPassword").value;
 
- if(password!==confirm){
+ if(password!==$("confirmPassword").value){
   $("authMessage").textContent="Mật khẩu xác nhận không khớp.";
   return;
  }
 
  const users=loadUsers();
-
  if(users.some(u=>u.email===email)){
   $("authMessage").textContent="Email đã được đăng ký.";
   return;
@@ -385,9 +438,7 @@ $("loginForm").onsubmit=function(e){
  }
 
  currentUser={...user};
-
  if(ADMIN_EMAILS.includes(email))currentUser.role="ADMIN";
-
  enterApp();
 };
 
@@ -409,7 +460,7 @@ $("logoutBtn").onclick=function(){
 };
 
 /* ==================================
-   5. ĐIỀU HƯỚNG - ĐÃ TÁCH RIÊNG
+   5. ĐIỀU HƯỚNG
 ================================== */
 
 document.querySelectorAll(".nav-btn").forEach(button=>{
@@ -419,13 +470,15 @@ document.querySelectorAll(".nav-btn").forEach(button=>{
 });
 
 function goPage(page){
- if(!PAGES[page]){
-  console.error("Không tìm thấy trang:",page);
-  return;
- }
+ if(!PAGES[page])return;
 
  if(page==="admin"&&!isAdmin()){
   alert("Bạn không có quyền truy cập.");
+  return;
+ }
+
+ if(page==="assignment"&&!canManageGroup()){
+  alert("Bạn không có quyền truy cập chức năng này.");
   return;
  }
 
@@ -437,21 +490,16 @@ function goPage(page){
  });
 
  const root=$("pageContent");
-
- // Xóa nội dung trang trước khi render trang mới.
  root.replaceChildren();
 
  try{
-  const html=PAGES[page]();
-  root.innerHTML=html;
+  root.innerHTML=PAGES[page]();
  }catch(error){
-  console.error("Lỗi trang "+page+":",error);
-  root.innerHTML=`
-   <section class="panel">
-    <h3>Không thể tải trang</h3>
-    <p>Đã xảy ra lỗi khi hiển thị nội dung.</p>
-    <p class="muted small">${esc(error.message)}</p>
-   </section>`;
+  console.error(error);
+  root.innerHTML=`<section class="panel">
+   <h3>Không thể tải trang</h3>
+   <p>${esc(error.message)}</p>
+  </section>`;
  }
 }
 
@@ -464,8 +512,7 @@ function panel(title,content){
 }
 
 function table(headers,rows){
- return `
- <div class="table-wrap">
+ return `<div class="table-wrap">
  <table>
  <thead><tr>${headers.map(x=>`<th>${x}</th>`).join("")}</tr></thead>
  <tbody>${rows||`<tr><td class="empty" colspan="${headers.length}">Chưa có dữ liệu</td></tr>`}</tbody>
@@ -473,17 +520,18 @@ function table(headers,rows){
 }
 
 const COLLECTIONS={
- students:"students",
- grades:"grades",
- leaves:"leaves",
- fund:"funds",
- conduct:"conduct",
- groups:"weeklyRecords"
+ students:"students",grades:"grades",leaves:"leaves",
+ fund:"funds",conduct:"conduct",groups:"weeklyRecords"
 };
 
 function canEditItem(kind,item){
  if(isTeacher())return true;
- if(kind==="groups")return Number(leaderGroup())===Number(item.group);
+ if(kind==="groups"){
+  return Number(leaderGroup()||deputyGroup())===Number(item.group);
+ }
+ if(kind==="conduct"){
+  return isRedStar()||hasPosition("viceDiscipline");
+ }
  return false;
 }
 
@@ -507,6 +555,7 @@ function dashboardPage(){
  const income=db.funds.filter(x=>x.type==="Thu").reduce((s,x)=>s+Number(x.amount),0);
  const expense=db.funds.filter(x=>x.type==="Chi").reduce((s,x)=>s+Number(x.amount),0);
  const pending=db.leaves.filter(x=>x.status==="Chờ duyệt").length;
+ const unassigned=db.students.filter(s=>!s.group).length;
 
  return `
  <div class="stats">
@@ -516,24 +565,18 @@ function dashboardPage(){
  ${statsCard("💰","Số dư quỹ",money(income-expense))}
  </div>
 
- <div class="grid2">
  ${panel("🏫 Thông tin lớp",`
  <p>Tên lớp: <b>${esc(db.settings.className)}</b></p>
  <p>Người dùng: <b>${esc(currentUser.name)}</b></p>
  <p>Vai trò: <span class="tag">${roleName()}</span></p>
- <p>Số tổ: 4</p>
- <p>Số tuần thi đua: 32</p>
+ <p>Số học sinh chưa phân tổ: <b>${unassigned}</b></p>
+ <p>Số tổ: 4 | Số tuần thi đua: 32</p>
  `)}
- ${panel("💰 Tình hình quỹ",`
- <p>Tổng thu: <b>${money(income)}</b></p>
- <p>Tổng chi: <b>${money(expense)}</b></p>
- <p>Số dư: <b>${money(income-expense)}</b></p>
- `)}
- </div>
 
  ${panel("⚡ Truy cập nhanh",`
  <div class="toolbar">
  <button onclick="goPage('students')">Học sinh</button>
+ <button onclick="goPage('assignment')">Phân chia tổ</button>
  <button onclick="goPage('fund')">Quỹ lớp</button>
  <button onclick="goPage('groups')">Thi đua</button>
  </div>
@@ -542,15 +585,19 @@ function dashboardPage(){
 }
 
 /* ==================================
-   8. HỌC SINH
+   8. QUẢN LÝ HỌC SINH
 ================================== */
 
 function studentsPage(){
  const rows=db.students.map((s,i)=>`
  <tr>
- <td>${i+1}</td><td>${esc(s.code)}</td><td>${esc(s.name)}</td>
- <td>${esc(s.gender)}</td><td>${esc(s.dob)}</td>
- <td>${esc(s.phone)}</td><td>Tổ ${esc(s.group)}</td>
+ <td>${i+1}</td>
+ <td>${esc(s.code)}</td>
+ <td>${esc(s.name)}</td>
+ <td>${esc(s.gender)}</td>
+ <td>${esc(s.dob)}</td>
+ <td>${esc(s.phone)}</td>
+ <td>${s.group?"Tổ "+esc(s.group):"<span class='muted'>Chưa phân</span>"}</td>
  <td>${actions("students",s)}</td>
  </tr>`).join("");
 
@@ -560,13 +607,28 @@ function studentsPage(){
  <div class="form-grid">
  <div><label>Mã học sinh</label><input id="stCode" required></div>
  <div><label>Họ và tên</label><input id="stName" required></div>
- <div><label>Giới tính</label><select id="stGender"><option>Nam</option><option>Nữ</option><option>Khác</option></select></div>
+ <div><label>Giới tính</label>
+ <select id="stGender"><option>Nam</option><option>Nữ</option><option>Khác</option></select></div>
  <div><label>Ngày sinh</label><input id="stDob" type="date"></div>
  <div><label>Số điện thoại</label><input id="stPhone"></div>
- <div><label>Tổ</label><select id="stGroup">${[1,2,3,4].map(x=>`<option value="${x}">Tổ ${x}</option>`).join("")}</select></div>
  </div>
  <button style="margin-top:15px">Thêm học sinh</button>
  </form>
+ `):""}
+
+ ${canEdit()?panel("📥 Nhập danh sách học sinh từ file",`
+ <div class="file-box">
+  <p><b>Định dạng hỗ trợ:</b> XLSX, CSV, DOCX, PDF</p>
+  <p class="small muted">File cần có các cột: MaHS, HoTen, GioiTinh, NgaySinh, SDT.</p>
+  <label>Chọn tệp dữ liệu</label>
+  <input id="studentFile" type="file" accept=".xlsx,.xls,.csv,.docx,.pdf">
+  <div class="toolbar" style="margin-top:14px">
+   <button onclick="previewStudentFile()">Đọc và xem trước</button>
+   <button class="secondary" onclick="downloadTemplate()">Tải file mẫu CSV</button>
+  </div>
+  <p id="importMessage" class="small muted"></p>
+ </div>
+ <div id="importPreview"></div>
  `):""}
 
  ${panel("📋 Danh sách học sinh",`
@@ -574,16 +636,18 @@ function studentsPage(){
  <input id="studentSearch" placeholder="Tìm học sinh..." oninput="searchTable('studentSearch','studentTable')">
  <button class="secondary" onclick="exportStudents()">Xuất CSV</button>
  </div>
- <div id="studentTable">${table(["STT","Mã HS","Họ tên","Giới tính","Ngày sinh","SĐT","Tổ","Thao tác"],rows)}</div>
+ <div id="studentTable">
+ ${table(["STT","Mã HS","Họ tên","Giới tính","Ngày sinh","SĐT","Tổ","Thao tác"],rows)}
+ </div>
  `)}
  `;
 }
 
 function addStudent(e){
  e.preventDefault();
- const code=$("stCode").value.trim();
 
- if(db.students.some(x=>x.code===code)){
+ const code=$("stCode").value.trim();
+ if(db.students.some(x=>x.code.toLowerCase()===code.toLowerCase())){
   alert("Mã học sinh đã tồn tại.");
   return;
  }
@@ -594,7 +658,7 @@ function addStudent(e){
   gender:$("stGender").value,
   dob:$("stDob").value,
   phone:$("stPhone").value.trim(),
-  group:Number($("stGroup").value)
+  group:null
  });
 
  saveData();
@@ -602,7 +666,390 @@ function addStudent(e){
 }
 
 /* ==================================
-   9. QUẢN LÝ ĐIỂM
+   9. NHẬP FILE HỌC SINH
+================================== */
+
+function normalizeHeader(value){
+ return String(value??"").trim().toLowerCase()
+  .normalize("NFD").replace(/[\u0300-\u036f]/g,"")
+  .replace(/đ/g,"d").replace(/[^a-z0-9]/g,"");
+}
+
+const HEADER_ALIASES={
+ code:["mahs","ma","mahocsinh","studentid","code"],
+ name:["hoten","ten","fullname","name","tenhocsinh"],
+ gender:["gioitinh","gender","sex"],
+ dob:["ngaysinh","dob","birthday","dateofbirth"],
+ phone:["sdt","dienthoai","sodienthoai","phone","phonenumber"]
+};
+
+function detectColumns(header){
+ const result={};
+ header.forEach((h,i)=>{
+  const key=normalizeHeader(h);
+  for(const field in HEADER_ALIASES){
+   if(HEADER_ALIASES[field].includes(key))result[field]=i;
+  }
+ });
+ return result;
+}
+
+function parseCSV(text){
+ const firstLine=text.split(/\r?\n/)[0]||"";
+ const delimiter=(firstLine.split(";").length>firstLine.split(",").length)?";":",";
+ const rows=[];
+ let row=[],value="",quoted=false;
+
+ text=text.replace(/^\uFEFF/,"");
+
+ for(let i=0;i<text.length;i++){
+  const c=text[i];
+  if(c==='"'){
+   if(quoted&&text[i+1]==='"'){value+='"';i++}
+   else quoted=!quoted;
+  }else if(c===delimiter&&!quoted){
+   row.push(value);value="";
+  }else if((c==="\n"||c==="\r")&&!quoted){
+   if(c==="\r"&&text[i+1]==="\n")i++;
+   row.push(value);
+   if(row.some(x=>String(x).trim()))rows.push(row);
+   row=[];value="";
+  }else value+=c;
+ }
+ row.push(value);
+ if(row.some(x=>String(x).trim()))rows.push(row);
+ return rows;
+}
+
+function excelDate(value){
+ if(typeof value==="number"&&window.XLSX){
+  const date=XLSX.SSF.parse_date_code(value);
+  if(date){
+   return `${date.y}-${String(date.m).padStart(2,"0")}-${String(date.d).padStart(2,"0")}`;
+  }
+ }
+ return normalizeDate(value);
+}
+
+function normalizeDate(value){
+ if(value instanceof Date&&!isNaN(value)){
+  return `${value.getFullYear()}-${String(value.getMonth()+1).padStart(2,"0")}-${String(value.getDate()).padStart(2,"0")}`;
+ }
+
+ const s=String(value??"").trim();
+ if(!s)return "";
+
+ let m=s.match(/^(\d{1,2})[\/.-](\d{1,2})[\/.-](\d{4})$/);
+ if(m)return `${m[3]}-${m[2].padStart(2,"0")}-${m[1].padStart(2,"0")}`;
+
+ m=s.match(/^(\d{4})[\/.-](\d{1,2})[\/.-](\d{1,2})$/);
+ if(m)return `${m[1]}-${m[2].padStart(2,"0")}-${m[3].padStart(2,"0")}`;
+
+ return s;
+}
+
+function rowsToStudents(rows){
+ if(!rows.length)return [];
+
+ let headerIndex=rows.findIndex(r=>
+  detectColumns(r).code!==undefined&&detectColumns(r).name!==undefined
+ );
+
+ let columns;
+ let dataRows;
+
+ if(headerIndex>=0){
+  columns=detectColumns(rows[headerIndex]);
+  dataRows=rows.slice(headerIndex+1);
+ }else{
+  columns={code:0,name:1,gender:2,dob:3,phone:4};
+  dataRows=rows;
+ }
+
+ return dataRows.map((r,index)=>({
+  line:index+1,
+  code:String(r[columns.code]??"").trim(),
+  name:String(r[columns.name]??"").trim(),
+  gender:String(r[columns.gender]??"").trim(),
+  dob:excelDate(r[columns.dob]),
+  phone:String(r[columns.phone]??"").trim()
+ })).filter(x=>x.code||x.name);
+}
+
+async function readExcel(file){
+ const buffer=await file.arrayBuffer();
+ const workbook=XLSX.read(buffer,{type:"array",cellDates:true});
+ const sheet=workbook.Sheets[workbook.SheetNames[0]];
+ return XLSX.utils.sheet_to_json(sheet,{header:1,defval:""});
+}
+
+async function readWord(file){
+ const buffer=await file.arrayBuffer();
+ const result=await mammoth.convertToHtml({arrayBuffer:buffer});
+ const doc=new DOMParser().parseFromString(result.value,"text/html");
+ const rows=[...doc.querySelectorAll("tr")].map(tr=>
+  [...tr.querySelectorAll("th,td")].map(td=>td.textContent.trim())
+ ).filter(r=>r.length);
+
+ if(rows.length)return rows;
+
+ const raw=await mammoth.extractRawText({arrayBuffer:buffer});
+ return parseCSV(raw.value.replace(/\t/g,","));
+}
+
+async function readPDF(file){
+ const buffer=await file.arrayBuffer();
+ const pdf=await pdfjsLib.getDocument({data:buffer}).promise;
+ const rows=[];
+
+ for(let p=1;p<=pdf.numPages;p++){
+  const page=await pdf.getPage(p);
+  const content=await page.getTextContent();
+  const items=content.items.map(x=>x.str).filter(Boolean);
+
+  if(items.length)rows.push(items);
+ }
+
+ if(!rows.some(r=>r.length)){
+  throw new Error("PDF không có lớp văn bản để trích xuất. Nếu đây là PDF scan từ ảnh, cần OCR trước khi nhập.");
+ }
+
+ return rows;
+}
+
+async function previewStudentFile(){
+ if(!canEdit())return;
+
+ const file=$("studentFile").files[0];
+ if(!file)return alert("Bạn chưa chọn file.");
+
+ const ext=file.name.split(".").pop().toLowerCase();
+ $("importMessage").textContent="Đang đọc dữ liệu...";
+ $("importPreview").innerHTML="";
+ pendingImport=[];
+
+ try{
+  let rows=[];
+
+  if(ext==="csv"){
+   rows=parseCSV(await file.text());
+  }else if(ext==="xlsx"||ext==="xls"){
+   rows=await readExcel(file);
+  }else if(ext==="docx"){
+   rows=await readWord(file);
+  }else if(ext==="pdf"){
+   rows=await readPDF(file);
+  }else{
+   throw new Error("Định dạng file không được hỗ trợ.");
+  }
+
+  pendingImport=rowsToStudents(rows);
+
+  if(!pendingImport.length){
+   throw new Error("Không tìm thấy dữ liệu học sinh.");
+  }
+
+  validateImport();
+  renderImportPreview();
+
+ }catch(error){
+  $("importMessage").textContent="Lỗi: "+error.message;
+  $("importMessage").className="small bad";
+ }
+}
+
+function validateImport(){
+ const existing=new Set(db.students.map(s=>String(s.code).toLowerCase()));
+ const seen=new Set();
+
+ pendingImport.forEach(s=>{
+  s.error="";
+
+  if(!s.code)s.error="Thiếu mã học sinh";
+  else if(!s.name)s.error="Thiếu họ tên";
+  else if(existing.has(s.code.toLowerCase()))s.error="Mã HS đã tồn tại";
+  else if(seen.has(s.code.toLowerCase()))s.error="Mã HS bị trùng trong file";
+
+  if(s.code)seen.add(s.code.toLowerCase());
+
+  s.selected=!s.error;
+ });
+}
+
+function renderImportPreview(){
+ const valid=pendingImport.filter(s=>!s.error).length;
+ const invalid=pendingImport.length-valid;
+
+ $("importMessage").innerHTML=
+  `Tìm thấy <b>${pendingImport.length}</b> dòng dữ liệu. `+
+  `<span class="good">${valid} hợp lệ</span>, `+
+  `<span class="bad">${invalid} lỗi/trùng</span>.`;
+
+ const rows=pendingImport.map((s,i)=>`
+ <tr>
+ <td><input type="checkbox" style="width:auto" ${s.selected?"checked":""}
+ onchange="toggleImportRow(${i},this.checked)" ${s.error?"disabled":""}></td>
+ <td>${i+1}</td>
+ <td>${esc(s.code)}</td>
+ <td>${esc(s.name)}</td>
+ <td>${esc(s.gender)}</td>
+ <td>${esc(s.dob)}</td>
+ <td>${esc(s.phone)}</td>
+ <td class="${s.error?"bad":"good"}">${s.error||"Hợp lệ"}</td>
+ </tr>`).join("");
+
+ $("importPreview").innerHTML=`
+ <section class="panel">
+ <h3>🔎 Xem trước dữ liệu nhập</h3>
+ <div class="toolbar">
+ <button class="success" onclick="confirmImport()">Xác nhận nhập học sinh</button>
+ <button class="secondary" onclick="cancelImport()">Hủy</button>
+ </div>
+ ${table(["Chọn","STT","Mã HS","Họ tên","Giới tính","Ngày sinh","SĐT","Kiểm tra"],rows)}
+ </section>`;
+}
+
+function toggleImportRow(index,checked){
+ pendingImport[index].selected=checked;
+}
+
+function confirmImport(){
+ if(!canEdit())return;
+
+ const selected=pendingImport.filter(s=>s.selected&&!s.error);
+ if(!selected.length)return alert("Không có dòng hợp lệ được chọn.");
+
+ let count=0;
+
+ selected.forEach(s=>{
+  if(db.students.some(x=>String(x.code).toLowerCase()===s.code.toLowerCase()))return;
+
+  db.students.push({
+   id:uid(),
+   code:s.code,
+   name:s.name,
+   gender:s.gender||"Chưa cập nhật",
+   dob:s.dob||"",
+   phone:s.phone||"",
+   group:null
+  });
+  count++;
+ });
+
+ saveData();
+ pendingImport=[];
+ alert(`Đã nhập thành công ${count} học sinh. Học sinh chưa được phân tổ.`);
+ goPage("students");
+}
+
+function cancelImport(){
+ pendingImport=[];
+ $("importPreview").innerHTML="";
+ $("importMessage").textContent="";
+}
+
+function downloadTemplate(){
+ const csv="\uFEFFMaHS,HoTen,GioiTinh,NgaySinh,SDT\r\nHS001,Nguyen Van A,Nam,12/02/2012,0123456789";
+ downloadBlob(csv,"ClassMaster_Mau_HocSinh.csv","text/csv;charset=utf-8");
+}
+
+function downloadBlob(content,name,type){
+ const blob=new Blob([content],{type});
+ const url=URL.createObjectURL(blob);
+ const a=document.createElement("a");
+ a.href=url;a.download=name;a.click();
+ setTimeout(()=>URL.revokeObjectURL(url),1000);
+}
+
+/* ==================================
+   10. PHÂN CHIA TỔ
+================================== */
+
+function assignmentPage(){
+ if(!canManageGroup())return "<p>Không có quyền truy cập.</p>";
+
+ const unassigned=db.students.filter(s=>!s.group);
+
+ const groupPanels=[1,2,3,4].map(g=>{
+  const members=db.students.filter(s=>Number(s.group)===g);
+
+  return panel(`👥 Tổ ${g} (${members.length} học sinh)`,`
+   <div class="toolbar">
+    <select id="assign_${g}">
+     <option value="">Chọn học sinh chưa phân tổ</option>
+     ${unassigned.map(s=>`<option value="${s.id}">${esc(s.name)} - ${esc(s.code)}</option>`).join("")}
+    </select>
+    <button onclick="assignStudent(${g})">Thêm vào tổ</button>
+   </div>
+   ${members.length?members.map(s=>`
+    <div class="member-card">
+     <b>${esc(s.name)}</b>
+     <span class="muted small">(${esc(s.code)})</span>
+     ${canEdit()?`<button class="danger" onclick="removeFromGroup('${s.id}')">Bỏ khỏi tổ</button>`:""}
+    </div>`).join(""):"<p class='muted'>Chưa có thành viên.</p>"}
+  `);
+ }).join("");
+
+ return `
+ ${panel("📌 Tình trạng phân tổ",`
+ <p>Tổng học sinh: <b>${db.students.length}</b></p>
+ <p>Đã phân tổ: <b>${db.students.length-unassigned.length}</b></p>
+ <p>Chưa phân tổ: <b>${unassigned.length}</b></p>
+ `)}
+
+ ${isTeacher()?panel("⚡ Phân tổ tự động",`
+ <p class="muted small">Chia lần lượt học sinh chưa được phân tổ vào 4 tổ để số lượng tương đối đồng đều.</p>
+ <button onclick="autoAssign()">Tự động chia 4 tổ</button>
+ `):""}
+
+ ${groupPanels}
+ `;
+}
+
+function assignStudent(group){
+ if(!canManageGroup())return;
+ const id=$("assign_"+group).value;
+ const student=db.students.find(s=>s.id===id);
+ if(!student)return alert("Hãy chọn học sinh.");
+
+ student.group=group;
+ saveData();
+ goPage("assignment");
+}
+
+function removeFromGroup(id){
+ if(!canManageGroup())return;
+ const s=db.students.find(x=>x.id===id);
+ if(!s)return;
+ s.group=null;
+ saveData();
+ goPage("assignment");
+}
+
+function autoAssign(){
+ if(!isTeacher())return;
+
+ const arr=db.students.filter(s=>!s.group);
+ if(!arr.length)return alert("Không còn học sinh chưa phân tổ.");
+
+ const counts=[1,2,3,4].map(g=>
+  db.students.filter(s=>Number(s.group)===g).length
+ );
+
+ arr.forEach(s=>{
+  const min=Math.min(...counts);
+  const index=counts.indexOf(min);
+  s.group=index+1;
+  counts[index]++;
+ });
+
+ saveData();
+ alert("Đã phân tổ tự động.");
+ goPage("assignment");
+}
+
+/* ==================================
+   11. QUẢN LÝ ĐIỂM
 ================================== */
 
 function gradesPage(){
@@ -643,13 +1090,12 @@ function addGrade(e){
   subject:$("gradeSubject").value.trim(),
   type:$("gradeType").value,score
  });
-
  saveData();
  goPage("grades");
 }
 
 /* ==================================
-   10. GIẤY XIN PHÉP
+   12. GIẤY XIN PHÉP
 ================================== */
 
 function leavesPage(){
@@ -658,13 +1104,11 @@ function leavesPage(){
  <td>${i+1}</td><td>${esc(x.student)}</td>
  <td>${esc(x.date)}</td><td>${esc(x.reason)}</td>
  <td><span class="tag">${esc(x.status)}</span></td>
- <td>
- ${isTeacher()?`
+ <td>${isTeacher()?`
  <div class="actions">
  <button class="success" onclick="setLeave('${x.id}','Đã duyệt')">Duyệt</button>
  <button class="danger" onclick="setLeave('${x.id}','Từ chối')">Từ chối</button>
- </div>`:""}
- </td>
+ </div>`:""}</td>
  </tr>`).join("");
 
  return `
@@ -685,14 +1129,12 @@ function leavesPage(){
 
 function addLeave(e){
  e.preventDefault();
-
  db.leaves.push({
   id:uid(),student:$("leaveStudent").value,
   date:$("leaveDate").value,
   reason:$("leaveReason").value.trim(),
   status:"Chờ duyệt"
  });
-
  saveData();
  goPage("leaves");
 }
@@ -704,29 +1146,20 @@ function setLeave(id,status){
 }
 
 /* ==================================
-   11. QUỸ LỚP
+   13. QUỸ LỚP
 ================================== */
 
 function fundPage(){
- const income=db.funds
-  .filter(x=>x.type==="Thu")
-  .reduce((s,x)=>s+Number(x.amount),0);
-
- const expense=db.funds
-  .filter(x=>x.type==="Chi")
-  .reduce((s,x)=>s+Number(x.amount),0);
+ const income=db.funds.filter(x=>x.type==="Thu").reduce((s,x)=>s+Number(x.amount),0);
+ const expense=db.funds.filter(x=>x.type==="Chi").reduce((s,x)=>s+Number(x.amount),0);
 
  const rows=db.funds.map((x,i)=>`
- <tr>
- <td>${i+1}</td>
- <td>${esc(x.date)}</td>
+ <tr><td>${i+1}</td><td>${esc(x.date)}</td>
  <td>${esc(x.description)}</td>
  <td><span class="tag">${esc(x.type)}</span></td>
- <td>${money(x.amount)}</td>
- <td>${actions("fund",x)}</td>
- </tr>`).join("");
+ <td>${money(x.amount)}</td><td>${actions("fund",x)}</td></tr>
+ `).join("");
 
- // Trang QUỸ LỚP chỉ render nội dung QUỸ LỚP.
  return `
  <div class="stats">
  ${statsCard("📥","Tổng thu",money(income))}
@@ -737,8 +1170,7 @@ function fundPage(){
  ${canEdit()?panel("➕ Ghi nhận thu chi",`
  <form onsubmit="addFund(event)">
  <div class="form-grid">
- <div><label>Loại giao dịch</label>
- <select id="fundType"><option>Thu</option><option>Chi</option></select></div>
+ <div><label>Loại giao dịch</label><select id="fundType"><option>Thu</option><option>Chi</option></select></div>
  <div><label>Số tiền</label><input id="fundAmount" type="number" min="1" required></div>
  <div><label>Ngày giao dịch</label><input id="fundDate" type="date" value="${today()}" required></div>
  <div><label>Nội dung</label><input id="fundDesc" required></div>
@@ -751,9 +1183,7 @@ function fundPage(){
  <div class="toolbar">
  <input id="fundSearch" placeholder="Tìm giao dịch..." oninput="searchTable('fundSearch','fundTable')">
  </div>
- <div id="fundTable">
- ${table(["STT","Ngày","Nội dung","Loại","Số tiền","Thao tác"],rows)}
- </div>
+ <div id="fundTable">${table(["STT","Ngày","Nội dung","Loại","Số tiền","Thao tác"],rows)}</div>
  `)}
  `;
 }
@@ -761,23 +1191,19 @@ function fundPage(){
 function addFund(e){
  e.preventDefault();
  const amount=Number($("fundAmount").value);
-
  if(!Number.isFinite(amount)||amount<=0)return alert("Số tiền không hợp lệ.");
 
  db.funds.push({
-  id:uid(),
-  type:$("fundType").value,
-  amount,
+  id:uid(),type:$("fundType").value,amount,
   date:$("fundDate").value,
   description:$("fundDesc").value.trim()
  });
-
  saveData();
  goPage("fund");
 }
 
 /* ==================================
-   12. HẠNH KIỂM
+   14. HẠNH KIỂM
 ================================== */
 
 function conductPage(){
@@ -788,7 +1214,7 @@ function conductPage(){
  `).join("");
 
  return `
- ${canEdit()?panel("➕ Đánh giá hạnh kiểm",`
+ ${canRecordConduct()?panel("➕ Ghi nhận hạnh kiểm",`
  <form onsubmit="addConduct(event)">
  <label>Học sinh</label>
  <select id="conductStudent">${db.students.map(s=>`<option>${esc(s.name)}</option>`).join("")}</select>
@@ -806,6 +1232,7 @@ function conductPage(){
 
 function addConduct(e){
  e.preventDefault();
+ if(!canRecordConduct())return;
 
  db.conduct.push({
   id:uid(),student:$("conductStudent").value,
@@ -813,28 +1240,22 @@ function addConduct(e){
   rating:$("conductRating").value,
   note:$("conductNote").value.trim()
  });
-
  saveData();
  goPage("conduct");
 }
 
 /* ==================================
-   13. THI ĐUA 4 TỔ
+   15. THI ĐUA 4 TỔ
 ================================== */
 
 function groupsPage(){
- const group=leaderGroup();
+ const group=leaderGroup()||deputyGroup();
 
  const groupStats=[1,2,3,4].map(g=>{
-  const total=db.weeklyRecords
-   .filter(x=>Number(x.group)===g)
+  const total=db.weeklyRecords.filter(x=>Number(x.group)===g)
    .reduce((s,x)=>s+Number(x.score||0),0);
-
   return statsCard("🏆","Tổ "+g,total+" điểm");
  }).join("");
-
- const members=db.students
-  .filter(s=>isTeacher()||Number(s.group)===Number(group));
 
  const rows=db.weeklyRecords
   .filter(x=>isTeacher()||Number(x.group)===Number(group))
@@ -850,7 +1271,7 @@ function groupsPage(){
  ${panel("👨‍🎓 Thành viên tổ",`
  <div class="toolbar">
  <select id="memberGroup" onchange="showMembers()">
- ${[1,2,3,4].map(g=>`<option value="${g}" ${g===1?"selected":""}>Tổ ${g}</option>`).join("")}
+ ${[1,2,3,4].map(g=>`<option value="${g}">Tổ ${g}</option>`).join("")}
  </select>
  </div>
  <div id="memberList">${memberTable(1)}</div>
@@ -859,12 +1280,10 @@ function groupsPage(){
  ${isTeacher()||group?panel("➕ Ghi nhận thi đua",`
  <form onsubmit="addWeekly(event)">
  <div class="form-grid">
- <div><label>Tổ</label>
- <select id="weekGroup" ${!isTeacher()?"disabled":""}>
+ <div><label>Tổ</label><select id="weekGroup" ${!isTeacher()?"disabled":""}>
  ${[1,2,3,4].map(g=>`<option value="${g}" ${Number(group||1)===g?"selected":""}>Tổ ${g}</option>`).join("")}
  </select></div>
- <div><label>Tuần</label>
- <select id="weekNumber">
+ <div><label>Tuần</label><select id="weekNumber">
  ${Array.from({length:32},(_,i)=>`<option value="${i+1}">Tuần ${i+1}</option>`).join("")}
  </select></div>
  <div><label>Điểm cộng / trừ</label><input id="weekScore" type="number" value="0" required></div>
@@ -872,7 +1291,7 @@ function groupsPage(){
  </div>
  <button style="margin-top:15px">Lưu thi đua</button>
  </form>
- `):"<p>Bạn chưa được phân công làm tổ trưởng.</p>"}
+ `):"<p>Bạn chưa được phân công làm tổ trưởng hoặc tổ phó.</p>"}
 
  ${panel("📋 Lịch sử thi đua",table(["STT","Tổ","Tuần","Nội dung","Điểm","Thao tác"],rows))}
  `;
@@ -892,9 +1311,8 @@ function showMembers(){
 
 function addWeekly(e){
  e.preventDefault();
-
  const group=Number($("weekGroup").value);
- if(!isTeacher()&&group!==Number(leaderGroup()))return alert("Không có quyền.");
+ if(!isTeacher()&&group!==Number(leaderGroup()||deputyGroup()))return alert("Không có quyền.");
 
  db.weeklyRecords.push({
   id:uid(),group,
@@ -902,14 +1320,26 @@ function addWeekly(e){
   score:Number($("weekScore").value),
   content:$("weekContent").value.trim()
  });
-
  saveData();
  goPage("groups");
 }
 
 /* ==================================
-   14. QUẢN TRỊ
+   16. QUẢN TRỊ
 ================================== */
+
+function accountOptions(selected=""){
+ return `<option value="">-- Chưa phân công --</option>`+
+ loadUsers().map(u=>`
+ <option value="${esc(u.email)}" ${u.email===selected?"selected":""}>
+ ${esc(u.name)} (${esc(u.email)})
+ </option>`).join("");
+}
+
+function positionSelect(label,key){
+ return `<label>${label}</label>
+ <select id="pos_${key}">${accountOptions(db.positions[key])}</select>`;
+}
 
 function adminPage(){
  if(!isAdmin())return "<p>Không có quyền truy cập.</p>";
@@ -917,16 +1347,13 @@ function adminPage(){
  const users=loadUsers();
 
  const rows=users.map((u,i)=>`
- <tr>
- <td>${i+1}</td><td>${esc(u.name)}</td><td>${esc(u.email)}</td>
+ <tr><td>${i+1}</td><td>${esc(u.name)}</td><td>${esc(u.email)}</td>
  <td>${esc(u.role||"USER")}</td>
- <td>
- <select id="role_${esc(u.id)}">
+ <td><select id="role_${esc(u.id)}">
  ${["USER","GVCN","ADMIN"].map(r=>`<option ${u.role===r?"selected":""}>${r}</option>`).join("")}
- </select>
- </td>
- <td><button onclick="changeRole('${u.id}')">Lưu</button></td>
- </tr>`).join("");
+ </select></td>
+ <td><button onclick="changeRole('${u.id}')">Lưu</button></td></tr>
+ `).join("");
 
  return `
  ${panel("🏫 Cài đặt lớp học",`
@@ -947,16 +1374,36 @@ function adminPage(){
  ${db.teachers.map(t=>`<span class="tag">${esc(t)}</span>`).join(" ")}
  `)}
 
- ${panel("🏆 Phân công tổ trưởng",`
- <form onsubmit="assignLeader(event)">
- <label>Tổ</label>
- <select id="leaderGroup">${[1,2,3,4].map(g=>`<option value="${g}">Tổ ${g}</option>`).join("")}</select>
- <label>Email tài khoản</label>
- <input id="leaderEmail" type="email" required>
- <button style="margin-top:12px">Phân công</button>
+ ${panel("🎖️ Phân công chức vụ lớp",`
+ <form onsubmit="savePositions(event)">
+ ${positionSelect("Lớp trưởng","president")}
+ ${positionSelect("Lớp phó lao động","viceLabor")}
+ ${positionSelect("Lớp phó học tập","viceStudy")}
+ ${positionSelect("Lớp phó kỉ luật","viceDiscipline")}
+
+ <label>Sao đỏ (có thể chọn nhiều người)</label>
+ <select id="redStars" multiple size="5">
+ ${users.map(u=>`<option value="${esc(u.email)}" ${db.positions.redStars.includes(u.email)?"selected":""}>${esc(u.name)} - ${esc(u.email)}</option>`).join("")}
+ </select>
+ <p class="small muted">Giữ Ctrl để chọn nhiều tài khoản trên máy tính.</p>
+
+ <button style="margin-top:12px">Lưu chức vụ</button>
  </form>
- <hr>
- ${[1,2,3,4].map(g=>`<p>Tổ ${g}: ${esc(db.groupLeaders[g]||"Chưa phân công")}</p>`).join("")}
+ `)}
+
+ ${panel("🏆 Phân công tổ trưởng và tổ phó",`
+ <form onsubmit="saveGroupPositions(event)">
+ ${[1,2,3,4].map(g=>`
+ <div class="grid2">
+  <div><label>Tổ ${g} - Tổ trưởng</label>
+   <select id="leader_${g}">${accountOptions(db.groupLeaders[g])}</select>
+  </div>
+  <div><label>Tổ ${g} - Tổ phó</label>
+   <select id="deputy_${g}">${accountOptions(db.groupDeputies[g])}</select>
+  </div>
+ </div>`).join("")}
+ <button style="margin-top:15px">Lưu phân công tổ</button>
+ </form>
  `)}
 
  ${panel("👥 Quản lý tài khoản",table(["STT","Họ tên","Email","Vai trò hiện tại","Vai trò mới","Thao tác"],rows))}
@@ -973,6 +1420,35 @@ function adminPage(){
  `;
 }
 
+function savePositions(e){
+ e.preventDefault();
+ if(!isAdmin())return;
+
+ ["president","viceLabor","viceStudy","viceDiscipline"].forEach(key=>{
+  db.positions[key]=$("pos_"+key).value;
+ });
+
+ db.positions.redStars=[...$("redStars").selectedOptions].map(o=>o.value);
+
+ saveData();
+ alert("Đã lưu chức vụ lớp.");
+ goPage("admin");
+}
+
+function saveGroupPositions(e){
+ e.preventDefault();
+ if(!isAdmin())return;
+
+ for(let g=1;g<=4;g++){
+  db.groupLeaders[g]=$("leader_"+g).value;
+  db.groupDeputies[g]=$("deputy_"+g).value;
+ }
+
+ saveData();
+ alert("Đã lưu phân công tổ.");
+ goPage("admin");
+}
+
 function changeRole(id){
  if(!isAdmin())return;
 
@@ -981,7 +1457,6 @@ function changeRole(id){
  if(!u)return;
 
  const role=$("role_"+id).value;
-
  if(ADMIN_EMAILS.includes(u.email)&&role!=="ADMIN"){
   return alert("Không thể hạ quyền ADMIN cố định.");
  }
@@ -1000,21 +1475,6 @@ function addTeacher(e){
  }
 
  if(!db.teachers.includes(email))db.teachers.push(email);
-
- saveData();
- goPage("admin");
-}
-
-function assignLeader(e){
- e.preventDefault();
- const group=Number($("leaderGroup").value);
- const email=$("leaderEmail").value.trim().toLowerCase();
-
- if(!loadUsers().some(u=>u.email===email)){
-  return alert("Email chưa có tài khoản.");
- }
-
- db.groupLeaders[group]=email;
  saveData();
  goPage("admin");
 }
@@ -1027,17 +1487,16 @@ function saveSettings(e){
 }
 
 /* ==================================
-   15. SỬA / XÓA
+   17. SỬA / XÓA
 ================================== */
 
 function editItem(kind,id){
  const key=COLLECTIONS[kind];
  const item=db[key]?.find(x=>x.id===id);
-
  if(!item||!canEditItem(kind,item))return;
 
  const fields={
-  students:["code","name","gender","dob","phone","group"],
+  students:["code","name","gender","dob","phone"],
   grades:["student","subject","type","score"],
   fund:["type","amount","date","description"],
   conduct:["student","semester","rating","note"],
@@ -1063,6 +1522,12 @@ function editItem(kind,id){
   }
  }
 
+ if(kind==="students"&&db.students.some(s=>
+  s.id!==id&&s.code.toLowerCase()===String(updated.code).toLowerCase()
+ )){
+  return alert("Mã học sinh đã tồn tại.");
+ }
+
  Object.assign(item,updated);
  saveData();
  goPage(currentPage);
@@ -1071,7 +1536,6 @@ function editItem(kind,id){
 function deleteItem(kind,id){
  const key=COLLECTIONS[kind];
  const item=db[key]?.find(x=>x.id===id);
-
  if(!item||!canEditItem(kind,item))return;
  if(!confirm("Bạn chắc chắn muốn xóa dữ liệu này?"))return;
 
@@ -1081,12 +1545,11 @@ function deleteItem(kind,id){
 }
 
 /* ==================================
-   16. TÌM KIẾM VÀ CSV
+   18. TÌM KIẾM VÀ XUẤT CSV
 ================================== */
 
 function searchTable(inputId,tableId){
  const q=$(inputId).value.toLowerCase();
-
  $(tableId).querySelectorAll("tbody tr").forEach(row=>{
   row.style.display=row.textContent.toLowerCase().includes(q)?"":"none";
  });
@@ -1094,48 +1557,32 @@ function searchTable(inputId,tableId){
 
 function exportStudents(){
  const rows=[
- ["MaHS","HoTen","GioiTinh","NgaySinh","SDT","To"],
- ...db.students.map(s=>[s.code,s.name,s.gender,s.dob,s.phone,s.group])
+ ["MaHS","HoTen","GioiTinh","NgaySinh","SDT"],
+ ...db.students.map(s=>[s.code,s.name,s.gender,s.dob,s.phone])
  ];
 
  const csv="\uFEFF"+rows.map(row=>
   row.map(v=>'"'+String(v??"").replace(/"/g,'""')+'"').join(",")
  ).join("\r\n");
 
- const blob=new Blob([csv],{type:"text/csv;charset=utf-8"});
- const url=URL.createObjectURL(blob);
- const a=document.createElement("a");
- a.href=url;
- a.download="ClassMaster_HocSinh.csv";
- a.click();
- URL.revokeObjectURL(url);
+ downloadBlob(csv,"ClassMaster_HocSinh.csv","text/csv;charset=utf-8");
 }
 
 /* ==================================
-   17. SAO LƯU / KHÔI PHỤC
+   19. SAO LƯU / KHÔI PHỤC
 ================================== */
 
 function backupData(){
  if(!isAdmin())return;
 
  const backup={
-  version:2,
+  version:3,
   date:new Date().toISOString(),
   users:loadUsers(),
   data:db
  };
 
- const blob=new Blob(
-  [JSON.stringify(backup,null,2)],
-  {type:"application/json"}
- );
-
- const url=URL.createObjectURL(blob);
- const a=document.createElement("a");
- a.href=url;
- a.download="ClassMaster_Backup.json";
- a.click();
- URL.revokeObjectURL(url);
+ downloadBlob(JSON.stringify(backup,null,2),"ClassMaster_Backup.json","application/json");
 }
 
 function restoreData(e){
@@ -1149,24 +1596,20 @@ function restoreData(e){
  reader.onload=function(){
   try{
    const backup=JSON.parse(reader.result);
-
    if(!backup.data||!Array.isArray(backup.data.students)){
     throw new Error("Cấu trúc file không hợp lệ.");
    }
 
    if(!confirm("Khôi phục sẽ thay thế dữ liệu hiện tại. Tiếp tục?"))return;
 
-   const base=freshData();
-   db={...base,...backup.data};
+   db={...freshData(),...backup.data};
+   db.positions={...freshData().positions,...(backup.data.positions||{})};
 
-   if(Array.isArray(backup.users)){
-    saveUsers(backup.users);
-   }
+   if(Array.isArray(backup.users))saveUsers(backup.users);
 
    saveData();
    alert("Khôi phục thành công.");
    goPage("dashboard");
-
   }catch(error){
    alert("Lỗi khôi phục: "+error.message);
   }
@@ -1176,7 +1619,7 @@ function restoreData(e){
 }
 
 /* ==================================
-   18. KHỞI ĐỘNG
+   20. KHỞI ĐỘNG
 ================================== */
 
 showAuth("login");
