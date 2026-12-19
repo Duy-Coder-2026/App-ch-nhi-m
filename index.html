@@ -1,350 +1,1199 @@
 
-/* =========================================
-   CLASSMASTER 2.0 - MODERN UI
-========================================= */
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>ClassMaster 2.0</title>
 
-:root {
-  --primary: #2563eb;
-  --primary-dark: #1d4ed8;
-  --primary-light: #eff6ff;
-  --bg: #f4f7fb;
-  --surface: #ffffff;
-  --text: #172033;
-  --muted: #64748b;
-  --border: #e2e8f0;
-  --success: #16a34a;
-  --danger: #dc2626;
-  --radius: 14px;
-  --shadow: 0 5px 20px rgba(15, 23, 42, .06);
+<style>
+:root{
+ --primary:#2563eb;--dark:#14213d;--bg:#f1f5f9;
+ --white:#fff;--text:#172033;--muted:#64748b;
+ --border:#e2e8f0;--green:#16a34a;--red:#dc2626;
+}
+*{box-sizing:border-box}
+body{margin:0;font-family:"Segoe UI",Arial,sans-serif;background:var(--bg);color:var(--text)}
+button,input,select,textarea{font:inherit}
+button{border:0;border-radius:8px;padding:10px 14px;background:var(--primary);color:white;cursor:pointer;font-weight:600}
+button:hover{filter:brightness(.92)}
+.secondary{background:#e8eef7;color:#334155}
+.danger{background:#dc2626}
+.success{background:#15803d}
+.hidden{display:none!important}
+input,select,textarea{width:100%;padding:11px;border:1px solid var(--border);border-radius:8px;outline:none;background:white}
+input:focus,select:focus,textarea:focus{border-color:var(--primary)}
+label{display:block;font-weight:600;font-size:13px;margin:13px 0 6px}
+h1,h2,h3,p{margin-top:0}
+.muted{color:var(--muted)}
+.small{font-size:12px}
+
+/* LOGIN */
+
+#auth{
+ min-height:100vh;display:grid;place-items:center;padding:20px;
+ background:linear-gradient(135deg,#dbeafe,#f8fafc);
+}
+.auth-card{
+ width:100%;max-width:430px;background:white;padding:32px;
+ border-radius:18px;box-shadow:0 15px 50px #1e3a8a20;
+}
+.logo{font-size:25px;font-weight:800;color:var(--dark)}
+.auth-tabs{display:flex;gap:8px;margin:22px 0}
+.auth-tabs button{flex:1}
+.auth-tabs .secondary{background:#edf2f8}
+.auth-card form button{width:100%;margin-top:20px}
+#authMessage{color:#dc2626;margin-top:15px;font-size:13px}
+
+/* LAYOUT */
+
+.layout{display:flex;min-height:100vh}
+.sidebar{
+ width:250px;flex-shrink:0;background:var(--dark);
+ color:white;padding:22px 14px;
+}
+.brand{font-size:23px;font-weight:800;padding:10px;margin-bottom:25px}
+.nav-list{display:grid;gap:6px}
+.nav-btn{
+ width:100%;text-align:left;background:transparent;
+ color:#cbd5e1;padding:12px;
+}
+.nav-btn:hover,.nav-btn.active{background:var(--primary);color:white}
+.main{flex:1;min-width:0}
+.topbar{
+ height:75px;background:white;border-bottom:1px solid var(--border);
+ display:flex;align-items:center;justify-content:space-between;
+ padding:0 28px;position:sticky;top:0;z-index:5;
+}
+.topbar h2{font-size:21px;margin:0}
+.top-actions{display:flex;align-items:center;gap:10px}
+.role{background:#eaf1ff;color:#1d4ed8;padding:7px 12px;border-radius:20px;font-size:12px;font-weight:bold}
+.content{padding:25px;max-width:1500px;margin:auto}
+.notice{padding:14px 16px;background:#eaf2ff;color:#1e40af;border-radius:10px;margin-bottom:20px}
+
+/* DASHBOARD */
+
+.stats{display:grid;grid-template-columns:repeat(4,1fr);gap:15px;margin-bottom:20px}
+.stat,.panel{
+ background:white;border:1px solid var(--border);border-radius:13px;
+ padding:19px;box-shadow:0 3px 12px #0f172a08;margin-bottom:18px;
+}
+.stat small{color:var(--muted)}
+.stat strong{display:block;font-size:28px;margin-top:9px}
+.stat-icon{font-size:23px;margin-bottom:12px}
+.grid2{display:grid;grid-template-columns:1fr 1fr;gap:16px}
+
+/* TABLE */
+
+.table-wrap{overflow-x:auto;border:1px solid var(--border);border-radius:10px}
+table{width:100%;border-collapse:collapse;min-width:600px;background:white}
+th,td{padding:12px;text-align:left;border-bottom:1px solid var(--border);font-size:13px}
+th{background:#f8fafc;color:#475569}
+tr:hover td{background:#f8fafc}
+.empty{text-align:center;padding:25px;color:var(--muted)}
+.actions{display:flex;gap:5px}
+.actions button{font-size:12px;padding:6px 9px}
+.toolbar{display:flex;gap:9px;flex-wrap:wrap;margin-bottom:15px}
+.toolbar input{max-width:280px}
+.toolbar select{max-width:180px}
+.form-grid{display:grid;grid-template-columns:1fr 1fr;gap:0 14px}
+.form-grid .wide{grid-column:1/-1}
+.tag{display:inline-block;padding:5px 9px;background:#eaf1ff;color:#1d4ed8;border-radius:20px;font-size:11px;font-weight:bold}
+hr{border:0;border-top:1px solid var(--border);margin:20px 0}
+textarea{min-height:75px;resize:vertical}
+.hint{font-size:12px;color:var(--muted);line-height:1.6}
+
+@media(max-width:900px){
+ .sidebar{width:210px}
+ .stats{grid-template-columns:repeat(2,1fr)}
+}
+@media(max-width:650px){
+ .layout{display:block}
+ .sidebar{width:100%;padding:12px}
+ .brand{padding:5px 8px 12px;margin:0}
+ .nav-list{display:flex;overflow-x:auto}
+ .nav-btn{white-space:nowrap;width:auto}
+ .topbar{height:auto;padding:14px;gap:10px;flex-wrap:wrap}
+ .content{padding:14px}
+ .grid2,.form-grid{grid-template-columns:1fr}
+ .form-grid .wide{grid-column:auto}
+ .topbar h2{font-size:18px}
+ .stats{gap:9px}
+ .stat{padding:13px}
+ .stat strong{font-size:22px}
+}
+</style>
+</head>
+
+<body>
+
+<!-- ĐĂNG NHẬP -->
+
+<section id="auth">
+<div class="auth-card">
+ <div class="logo">🎓 ClassMaster</div>
+ <p class="muted">Hệ thống quản lý lớp học</p>
+
+ <div class="auth-tabs">
+  <button id="showLogin">Đăng nhập</button>
+  <button class="secondary" id="showRegister">Đăng ký</button>
+ </div>
+
+ <form id="loginForm">
+  <h2>Chào mừng trở lại!</h2>
+  <label>Email</label>
+  <input id="loginEmail" type="email" required>
+  <label>Mật khẩu</label>
+  <input id="loginPassword" type="password" required>
+  <button>Đăng nhập</button>
+ </form>
+
+ <form id="registerForm" class="hidden">
+  <h2>Tạo tài khoản</h2>
+  <label>Họ và tên</label>
+  <input id="registerName" required>
+  <label>Email</label>
+  <input id="registerEmail" type="email" required>
+  <label>Mật khẩu</label>
+  <input id="registerPassword" type="password" minlength="8" required>
+  <label>Xác nhận mật khẩu</label>
+  <input id="confirmPassword" type="password" minlength="8" required>
+  <button>Đăng ký</button>
+ </form>
+
+ <p id="authMessage"></p>
+ <p class="hint">Dữ liệu được lưu trên trình duyệt hiện tại. Hãy sao lưu định kỳ.</p>
+</div>
+</section>
+
+<!-- ỨNG DỤNG -->
+
+<div id="app" class="layout hidden">
+
+<aside class="sidebar">
+ <div class="brand">🎓 ClassMaster</div>
+
+ <div class="nav-list">
+  <button class="nav-btn active" data-page="dashboard">🏠 Tổng quan</button>
+  <button class="nav-btn" data-page="students">👨‍🎓 Học sinh</button>
+  <button class="nav-btn" data-page="grades">📊 Quản lý điểm</button>
+  <button class="nav-btn" data-page="leaves">📝 Giấy xin phép</button>
+  <button class="nav-btn" data-page="fund">💰 Quỹ lớp</button>
+  <button class="nav-btn" data-page="conduct">⭐ Hạnh kiểm</button>
+  <button class="nav-btn" data-page="groups">🏆 Thi đua 4 tổ</button>
+  <button class="nav-btn hidden" id="adminNav" data-page="admin">⚙️ Quản trị</button>
+ </div>
+</aside>
+
+<main class="main">
+<header class="topbar">
+ <h2 id="pageTitle">Tổng quan</h2>
+ <div class="top-actions">
+  <span id="userRole" class="role"></span>
+  <span id="userName" class="muted"></span>
+  <button class="secondary" id="logoutBtn">Đăng xuất</button>
+ </div>
+</header>
+
+<div class="content">
+ <div class="notice">ClassMaster 2.0 – Nền tảng quản lý và theo dõi hoạt động lớp học.</div>
+ <div id="pageContent"></div>
+</div>
+</main>
+</div>
+
+<script>
+"use strict";
+
+/* =================================
+   1. CẤU HÌNH
+================================= */
+
+const ADMIN_EMAILS=[
+ "anhduydl2012@gmail.com",
+ "vietnammuonnam234567900@gmail.com"
+];
+
+const USERS_KEY="classmaster_users_v3";
+const DATA_KEY="classmaster_data_v3";
+
+const TITLES={
+ dashboard:"Tổng quan",
+ students:"Quản lý học sinh",
+ grades:"Quản lý điểm",
+ leaves:"Giấy xin phép",
+ fund:"Quỹ lớp",
+ conduct:"Hạnh kiểm",
+ groups:"Thi đua 4 tổ",
+ admin:"Quản trị hệ thống"
+};
+
+function freshData(){
+ return {
+  students:[],
+  grades:[],
+  leaves:[],
+  funds:[],
+  conduct:[],
+  teachers:[],
+  groupLeaders:{},
+  groupColumns:{1:[],2:[],3:[],4:[]},
+  weeklyRecords:[],
+  settings:{className:"Lớp của tôi"}
+ };
 }
 
-* {
-  box-sizing: border-box;
-  margin: 0;
-  padding: 0;
+let currentUser=null;
+let currentPage="dashboard";
+let db=loadData();
+let editingId=null;
+
+/* =================================
+   2. DỮ LIỆU
+================================= */
+
+function uid(){
+ return Date.now().toString(36)+Math.random().toString(36).slice(2,8);
 }
 
-body {
-  font-family: "Segoe UI", Arial, sans-serif;
-  background: var(--bg);
-  color: var(--text);
-  font-size: 14px;
+function loadUsers(){
+ try{
+  return JSON.parse(localStorage.getItem(USERS_KEY)||"[]");
+ }catch{
+  return [];
+ }
 }
 
-button, input, select, textarea {
-  font: inherit;
+function saveUsers(users){
+ localStorage.setItem(USERS_KEY,JSON.stringify(users));
 }
 
-button {
-  cursor: pointer;
-  transition: .2s ease;
+function loadData(){
+ try{
+  let old=JSON.parse(localStorage.getItem(DATA_KEY)||"{}");
+  let base=freshData();
+
+  return {
+   ...base,
+   ...old,
+   groupLeaders:old.groupLeaders||{},
+   groupColumns:{
+    ...base.groupColumns,
+    ...(old.groupColumns||{})
+   },
+   weeklyRecords:old.weeklyRecords||[]
+  };
+ }catch{
+  return freshData();
+ }
 }
 
-/* GENERAL */
-
-.hidden {
-  display: none !important;
+function saveData(){
+ localStorage.setItem(DATA_KEY,JSON.stringify(db));
 }
 
-h2 {
-  font-size: 23px;
-  font-weight: 750;
+/* =================================
+   3. PHÂN QUYỀN
+================================= */
+
+function isAdmin(){
+ return !!currentUser &&
+ (ADMIN_EMAILS.includes(currentUser.email)||currentUser.role==="ADMIN");
 }
 
-h3 {
-  font-size: 19px;
-  margin-bottom: 20px;
+function isTeacher(){
+ return isAdmin()||
+ (!!currentUser&&(
+  currentUser.role==="GVCN"||
+  (db.teachers||[]).includes(currentUser.email)
+ ));
 }
 
-label {
-  display: block;
-  font-weight: 600;
-  margin-bottom: 8px;
-  color: #334155;
+function leaderGroup(){
+ if(!currentUser)return null;
+
+ for(let i=1;i<=4;i++){
+  if(db.groupLeaders[i]===currentUser.email)return i;
+ }
+ return null;
 }
 
-.field {
-  margin-bottom: 17px;
+function canManage(){
+ return isTeacher();
 }
 
-input, select, textarea {
-  width: 100%;
-  padding: 12px 14px;
-  border: 1px solid var(--border);
-  border-radius: 10px;
-  background: white;
-  outline: none;
-  color: var(--text);
-  transition: .2s;
+function canManageGroup(group){
+ return isTeacher()||Number(leaderGroup())===Number(group);
 }
 
-input:focus, select:focus, textarea:focus {
-  border-color: var(--primary);
-  box-shadow: 0 0 0 3px rgba(37, 99, 235, .12);
+function permission(){
+ if(isAdmin())return "ADMIN";
+ if(isTeacher())return "GVCN";
+ if(leaderGroup())return "TỔ TRƯỞNG";
+ return "USER";
 }
 
-/* BUTTONS */
+/* =================================
+   4. TIỆN ÍCH
+================================= */
 
-.btn {
-  border: none;
-  background: var(--primary);
-  color: white;
-  padding: 11px 19px;
-  border-radius: 10px;
-  font-weight: 650;
+function $(id){
+ return document.getElementById(id);
 }
 
-.btn:hover {
-  background: var(--primary-dark);
-  transform: translateY(-1px);
+function esc(value){
+ return String(value??"").replace(/[&<>"']/g,c=>({
+  "&":"&amp;","<":"&lt;",">":"&gt;",
+  '"':"&quot;","'":"&#39;"
+ }[c]));
 }
 
-.btn.secondary {
-  background: #eaf0f8;
-  color: #334155;
+function money(value){
+ return Number(value||0).toLocaleString("vi-VN")+" đ";
 }
 
-.btn.secondary:hover {
-  background: #dce6f3;
+function notify(message){
+ alert(message);
 }
 
-.btn.full {
-  width: 100%;
+function dateToday(){
+ return new Date().toISOString().slice(0,10);
 }
 
-.btn.small {
-  padding: 8px 13px;
-  font-size: 13px;
+function selectOptions(items,selected){
+ return items.map(x=>
+  `<option value="${esc(x)}" ${String(x)===String(selected)?"selected":""}>${esc(x)}</option>`
+ ).join("");
 }
 
-/* AUTHENTICATION */
+function canEditRecord(kind,item){
+ if(isTeacher())return true;
 
-#auth {
-  min-height: 100vh;
-  display: flex;
-  justify-content: center;
-  align-items: center;
-  padding: 24px;
-  background:
-    radial-gradient(circle at top left, #dbeafe, transparent 40%),
-    linear-gradient(135deg, #f8fbff, #eaf1fc);
+ if(kind==="groups"){
+  return Number(leaderGroup())===Number(item.group);
+ }
+
+ return false;
 }
 
-.auth-card {
-  width: 100%;
-  max-width: 440px;
-  padding: 36px;
-  background: white;
-  border-radius: 22px;
-  box-shadow: 0 20px 60px rgba(30, 64, 175, .12);
+/* =================================
+   5. ĐĂNG NHẬP / ĐĂNG KÝ
+================================= */
+
+function showAuth(mode){
+ $("loginForm").classList.toggle("hidden",mode!=="login");
+ $("registerForm").classList.toggle("hidden",mode!=="register");
+
+ $("showLogin").classList.toggle("secondary",mode!=="login");
+ $("showRegister").classList.toggle("secondary",mode!=="register");
+
+ $("authMessage").textContent="";
 }
 
-.auth-card h2 {
-  text-align: center;
-  margin-bottom: 10px;
+$("showLogin").onclick=()=>showAuth("login");
+$("showRegister").onclick=()=>showAuth("register");
+
+$("registerForm").onsubmit=e=>{
+ e.preventDefault();
+
+ let name=$("registerName").value.trim();
+ let email=$("registerEmail").value.trim().toLowerCase();
+ let password=$("registerPassword").value;
+ let confirm=$("confirmPassword").value;
+
+ if(password!==confirm){
+  $("authMessage").textContent="Mật khẩu xác nhận không khớp.";
+  return;
+ }
+
+ let users=loadUsers();
+
+ if(users.some(u=>u.email===email)){
+  $("authMessage").textContent="Email đã được đăng ký.";
+  return;
+ }
+
+ let role=ADMIN_EMAILS.includes(email)?"ADMIN":"USER";
+
+ users.push({
+  id:uid(),name,email,password,role
+ });
+
+ saveUsers(users);
+
+ $("authMessage").textContent="Đăng ký thành công. Hãy đăng nhập.";
+ showAuth("login");
+ $("loginEmail").value=email;
+};
+
+$("loginForm").onsubmit=e=>{
+ e.preventDefault();
+
+ let email=$("loginEmail").value.trim().toLowerCase();
+ let password=$("loginPassword").value;
+
+ let user=loadUsers().find(u=>
+  u.email===email&&u.password===password
+ );
+
+ if(!user){
+  $("authMessage").textContent="Email hoặc mật khẩu không chính xác.";
+  return;
+ }
+
+ currentUser={...user};
+
+ if(ADMIN_EMAILS.includes(email))currentUser.role="ADMIN";
+
+ enterApp();
+};
+
+function enterApp(){
+ $("auth").classList.add("hidden");
+ $("app").classList.remove("hidden");
+
+ $("userName").textContent=currentUser.name;
+ $("userRole").textContent=permission();
+
+ $("adminNav").classList.toggle("hidden",!isAdmin());
+
+ render();
 }
 
-.auth-card p {
-  color: var(--muted);
-  text-align: center;
-  margin-bottom: 24px;
+$("logoutBtn").onclick=()=>{
+ currentUser=null;
+ $("app").classList.add("hidden");
+ $("auth").classList.remove("hidden");
+ $("loginPassword").value="";
+ showAuth("login");
+};
+
+/* =================================
+   6. ĐIỀU HƯỚNG
+================================= */
+
+document.querySelectorAll(".nav-btn").forEach(button=>{
+ button.onclick=()=>{
+  currentPage=button.dataset.page;
+  render();
+ };
+});
+
+function panel(title,body){
+ return `<section class="panel"><h3>${title}</h3>${body}</section>`;
 }
 
-#authMessage {
-  margin-top: 15px;
-  font-weight: 600;
-  text-align: center;
+function table(headers,rows){
+ return `<div class="table-wrap">
+ <table>
+ <thead><tr>${headers.map(x=>`<th>${x}</th>`).join("")}</tr></thead>
+ <tbody>${rows||`<tr><td class="empty" colspan="${headers.length}">Chưa có dữ liệu</td></tr>`}</tbody>
+ </table></div>`;
 }
 
-#loginForm, #registerForm {
-  margin-top: 25px;
+function actionButtons(kind,id,item){
+ if(!canEditRecord(kind,item))return "";
+ return `<div class="actions">
+ <button class="secondary" onclick="editItem('${kind}','${id}')">Sửa</button>
+ <button class="danger" onclick="deleteItem('${kind}','${id}')">Xóa</button>
+ </div>`;
 }
 
-/* MAIN LAYOUT */
+function render(){
+ $("pageTitle").textContent=TITLES[currentPage];
 
-.layout {
-  min-height: 100vh;
-  display: flex;
+ document.querySelectorAll(".nav-btn").forEach(b=>{
+  b.classList.toggle("active",b.dataset.page===currentPage);
+ });
+
+ if(currentPage==="dashboard")$("pageContent").innerHTML=dashboard();
+ if(currentPage==="students")$("pageContent").innerHTML=studentsPage();
+ if(currentPage==="grades")$("pageContent").innerHTML=gradesPage();
+ if(currentPage==="leaves")$("pageContent").innerHTML=leavesPage();
+ if(currentPage==="fund")$("pageContent").innerHTML=fundPage();
+ if(currentPage==="conduct")$("pageContent").innerHTML=conductPage();
+ if(currentPage==="groups")$("pageContent").innerHTML=groupsPage();
+ if(currentPage==="admin")$("pageContent").innerHTML=isAdmin()?adminPage():"<p>Bạn không có quyền truy cập.</p>";
 }
 
-.sidebar {
-  width: 255px;
-  flex-shrink: 0;
-  background: #111d35;
-  color: white;
-  padding: 25px 16px;
-  display: flex;
-  flex-direction: column;
+/* =================================
+   7. TỔNG QUAN
+================================= */
+
+function dashboard(){
+ let income=db.funds.filter(x=>x.type==="Thu").reduce((s,x)=>s+Number(x.amount),0);
+ let expense=db.funds.filter(x=>x.type==="Chi").reduce((s,x)=>s+Number(x.amount),0);
+
+ let pending=db.leaves.filter(x=>x.status==="Chờ duyệt").length;
+
+ return `
+ <div class="stats">
+  <div class="stat"><div class="stat-icon">👨‍🎓</div><small>Tổng học sinh</small><strong>${db.students.length}</strong></div>
+  <div class="stat"><div class="stat-icon">📊</div><small>Số bản ghi điểm</small><strong>${db.grades.length}</strong></div>
+  <div class="stat"><div class="stat-icon">📝</div><small>Đơn chờ duyệt</small><strong>${pending}</strong></div>
+  <div class="stat"><div class="stat-icon">💰</div><small>Số dư quỹ lớp</small><strong>${money(income-expense)}</strong></div>
+ </div>
+
+ <div class="grid2">
+ ${panel("📌 Thông tin lớp",`
+  <p><b>Tên lớp:</b> ${esc(db.settings.className)}</p>
+  <p><b>Người đăng nhập:</b> ${esc(currentUser.name)}</p>
+  <p><b>Vai trò:</b> ${permission()}</p>
+  <p><b>Số tổ:</b> 4 tổ</p>
+  <p><b>Số tuần thi đua:</b> 32 tuần</p>
+ `)}
+ ${panel("💰 Tình hình quỹ",`
+  <p>Tổng thu: <b>${money(income)}</b></p>
+  <p>Tổng chi: <b>${money(expense)}</b></p>
+  <p>Số dư: <b>${money(income-expense)}</b></p>
+ `)}
+ </div>
+
+ ${panel("⚡ Truy cập nhanh",`
+  <div class="toolbar">
+   <button onclick="goPage('students')">Quản lý học sinh</button>
+   <button onclick="goPage('groups')">Thi đua 4 tổ</button>
+   <button onclick="goPage('fund')">Quỹ lớp</button>
+  </div>
+ `)}
+ `;
 }
 
-.brand {
-  font-size: 23px;
-  font-weight: 800;
-  padding: 8px 12px 30px;
-  letter-spacing: -.5px;
+function goPage(page){
+ currentPage=page;
+ render();
 }
 
-.nav-list {
-  display: flex;
-  flex-direction: column;
-  gap: 7px;
+/* =================================
+   8. HỌC SINH
+================================= */
+
+function studentsPage(){
+ let rows=db.students.map((s,i)=>`
+ <tr>
+  <td>${i+1}</td>
+  <td>${esc(s.code)}</td>
+  <td>${esc(s.name)}</td>
+  <td>${esc(s.gender)}</td>
+  <td>${esc(s.dob)}</td>
+  <td>${esc(s.phone)}</td>
+  <td>Tổ ${esc(s.group)}</td>
+  <td>${actionButtons("students",s.id,s)}</td>
+ </tr>
+ `).join("");
+
+ return `
+ ${canEdit()?panel("➕ Thêm học sinh",`
+ <form onsubmit="addStudent(event)">
+  <div class="form-grid">
+   <div><label>Mã học sinh</label><input id="stCode" required></div>
+   <div><label>Họ và tên</label><input id="stName" required></div>
+   <div><label>Giới tính</label><select id="stGender"><option>Nam</option><option>Nữ</option><option>Khác</option></select></div>
+   <div><label>Ngày sinh</label><input id="stDob" type="date"></div>
+   <div><label>Số điện thoại</label><input id="stPhone"></div>
+   <div><label>Tổ</label><select id="stGroup"><option value="1">Tổ 1</option><option value="2">Tổ 2</option><option value="3">Tổ 3</option><option value="4">Tổ 4</option></select></div>
+  </div>
+  <button style="margin-top:15px">Thêm học sinh</button>
+ </form>
+ `):""}
+
+ ${panel("📋 Danh sách học sinh",`
+ <div class="toolbar">
+  <input id="studentSearch" placeholder="Tìm theo tên hoặc mã..." oninput="filterTable('studentSearch','studentTable')">
+  <button class="secondary" onclick="exportCSV('students')">Xuất CSV</button>
+ </div>
+ <div id="studentTable">${table(["STT","Mã HS","Họ tên","Giới tính","Ngày sinh","SĐT","Tổ","Thao tác"],rows)}</div>
+ `)}
+ `;
 }
 
-.nav-btn {
-  width: 100%;
-  border: none;
-  background: transparent;
-  color: #b9c6dc;
-  padding: 13px 14px;
-  border-radius: 10px;
-  text-align: left;
-  font-size: 14px;
-  font-weight: 600;
+function addStudent(e){
+ e.preventDefault();
+ let code=$("stCode").value.trim();
+
+ if(db.students.some(x=>x.code===code)){
+  notify("Mã học sinh đã tồn tại.");
+  return;
+ }
+
+ db.students.push({
+  id:uid(),
+  code,
+  name:$("stName").value.trim(),
+  gender:$("stGender").value,
+  dob:$("stDob").value,
+  phone:$("stPhone").value.trim(),
+  group:Number($("stGroup").value)
+ });
+
+ saveData();
+ render();
 }
 
-.nav-btn:hover {
-  background: rgba(255,255,255,.09);
-  color: white;
+function filterTable(inputId,tableId){
+ let q=$(inputId).value.toLowerCase();
+ $(tableId).querySelectorAll("tbody tr").forEach(row=>{
+  row.style.display=row.textContent.toLowerCase().includes(q)?"":"none";
+ });
 }
 
-.nav-btn.active {
-  background: #2563eb;
-  color: white;
-  box-shadow: 0 5px 15px rgba(37,99,235,.3);
+/* =================================
+   9. QUẢN LÝ ĐIỂM
+================================= */
+
+function gradesPage(){
+ let rows=db.grades.map((g,i)=>`
+ <tr>
+  <td>${i+1}</td><td>${esc(g.student)}</td>
+  <td>${esc(g.subject)}</td><td>${esc(g.type)}</td>
+  <td>${esc(g.score)}</td>
+  <td>${actionButtons("grades",g.id,g)}</td>
+ </tr>
+ `).join("");
+
+ return `
+ ${canEdit()?panel("➕ Nhập điểm",`
+ <form onsubmit="addGrade(event)">
+  <div class="form-grid">
+   <div><label>Học sinh</label><select id="gradeStudent" required>
+    ${db.students.map(s=>`<option>${esc(s.name)}</option>`).join("")}
+   </select></div>
+   <div><label>Môn học</label><input id="gradeSubject" required></div>
+   <div><label>Loại điểm</label><select id="gradeType"><option>Miệng</option><option>15 phút</option><option>Giữa kỳ</option><option>Cuối kỳ</option></select></div>
+   <div><label>Điểm</label><input id="gradeScore" type="number" min="0" max="10" step="0.1" required></div>
+  </div>
+  <button style="margin-top:15px">Lưu điểm</button>
+ </form>
+ `):""}
+ ${panel("📊 Bảng điểm",table(["STT","Học sinh","Môn học","Loại điểm","Điểm","Thao tác"],rows))}
+ `;
 }
 
-/* MAIN CONTENT */
+function addGrade(e){
+ e.preventDefault();
+ let score=Number($("gradeScore").value);
+ if(score<0||score>10)return notify("Điểm phải từ 0 đến 10.");
 
-.main {
-  flex: 1;
-  min-width: 0;
+ db.grades.push({
+  id:uid(),
+  student:$("gradeStudent").value,
+  subject:$("gradeSubject").value.trim(),
+  type:$("gradeType").value,
+  score
+ });
+
+ saveData();
+ render();
 }
 
-.topbar {
-  min-height: 76px;
-  background: white;
-  border-bottom: 1px solid var(--border);
-  padding: 15px 30px;
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 15px;
-  position: sticky;
-  top: 0;
-  z-index: 10;
+/* =================================
+   10. GIẤY XIN PHÉP
+================================= */
+
+function leavesPage(){
+ let rows=db.leaves.map((x,i)=>`
+ <tr>
+ <td>${i+1}</td><td>${esc(x.student)}</td>
+ <td>${esc(x.date)}</td><td>${esc(x.reason)}</td>
+ <td><span class="tag">${esc(x.status)}</span></td>
+ <td>
+ ${isTeacher()?`<button class="success" onclick="approveLeave('${x.id}','Đã duyệt')">Duyệt</button> <button class="danger" onclick="approveLeave('${x.id}','Từ chối')">Từ chối</button>`:""}
+ </td></tr>
+ `).join("");
+
+ return `
+ ${panel("➕ Tạo đơn xin phép",`
+ <form onsubmit="addLeave(event)">
+  <label>Học sinh</label>
+  <select id="leaveStudent" required>
+   ${db.students.map(s=>`<option>${esc(s.name)}</option>`).join("")}
+  </select>
+  <label>Ngày nghỉ</label><input type="date" id="leaveDate" required>
+  <label>Lý do</label><textarea id="leaveReason" required></textarea>
+  <button style="margin-top:12px">Gửi đơn</button>
+ </form>
+ `)}
+ ${panel("📋 Danh sách đơn",table(["STT","Học sinh","Ngày nghỉ","Lý do","Trạng thái","Xử lý"],rows))}
+ `;
 }
 
-.actions {
-  display: flex;
-  align-items: center;
-  gap: 12px;
+function addLeave(e){
+ e.preventDefault();
+
+ db.leaves.push({
+  id:uid(),
+  student:$("leaveStudent").value,
+  date:$("leaveDate").value,
+  reason:$("leaveReason").value.trim(),
+  status:"Chờ duyệt"
+ });
+
+ saveData();
+ render();
 }
 
-.badge {
-  background: var(--primary-light);
-  color: var(--primary);
-  border-radius: 20px;
-  padding: 7px 13px;
-  font-weight: 700;
+function approveLeave(id,status){
+ if(!isTeacher())return notify("Không có quyền.");
+ let x=db.leaves.find(x=>x.id===id);
+ if(x){x.status=status;saveData();render()}
 }
 
-.content {
-  padding: 28px;
-  max-width: 1500px;
-  margin: auto;
+/* =================================
+   11. QUỸ LỚP
+================================= */
+
+function fundPage(){
+ let income=db.funds.filter(x=>x.type==="Thu").reduce((s,x)=>s+Number(x.amount),0);
+ let expense=db.funds.filter(x=>x.type==="Chi").reduce((s,x)=>s+Number(x.amount),0);
+
+ let rows=db.funds.map((x,i)=>`
+ <tr><td>${i+1}</td><td>${esc(x.date)}</td>
+ <td>${esc(x.description)}</td><td>${esc(x.type)}</td>
+ <td>${money(x.amount)}</td>
+ <td>${actionButtons("fund",x.id,x)}</td></tr>
+ `).join("");
+
+ return `
+ <div class="stats">
+  <div class="stat"><small>Tổng thu</small><strong>${money(income)}</strong></div>
+  <div class="stat"><small>Tổng chi</small><strong>${money(expense)}</strong></div>
+  <div class="stat"><small>Số dư</small><strong>${money(income-expense)}</strong></div>
+ </div>
+ ${canEdit()?panel("➕ Ghi nhận thu chi",`
+ <form onsubmit="addFund(event)">
+  <div class="form-grid">
+   <div><label>Loại giao dịch</label><select id="fundType"><option>Thu</option><option>Chi</option></select></div>
+   <div><label>Số tiền</label><input id="fundAmount" type="number" min="1" required></div>
+   <div><label>Ngày giao dịch</label><input id="fundDate" type="date" value="${dateToday()}" required></div>
+   <div><label>Nội dung</label><input id="fundDesc" required></div>
+  </div>
+  <button style="margin-top:15px">Lưu giao dịch</button>
+ </form>
+ `):""}
+ ${panel("📒 Lịch sử giao dịch",table(["STT","Ngày","Nội dung","Loại","Số tiền","Thao tác"],rows))}
+ `;
 }
 
-.notice {
-  background: #eff6ff;
-  border: 1px solid #bfdbfe;
-  color: #1e40af;
-  padding: 15px 18px;
-  border-radius: 12px;
-  margin-bottom: 25px;
-  line-height: 1.6;
+function addFund(e){
+ e.preventDefault();
+
+ db.funds.push({
+  id:uid(),
+  type:$("fundType").value,
+  amount:Number($("fundAmount").value),
+  date:$("fundDate").value,
+  description:$("fundDesc").value.trim()
+ });
+
+ saveData();
+ render();
 }
 
-/* CARDS AND TABLES */
+/* =================================
+   12. HẠNH KIỂM
+================================= */
 
-.card {
-  background: white;
-  border: 1px solid var(--border);
-  border-radius: var(--radius);
-  padding: 22px;
-  box-shadow: var(--shadow);
-  margin-bottom: 20px;
+function conductPage(){
+ let rows=db.conduct.map((x,i)=>`
+ <tr><td>${i+1}</td><td>${esc(x.student)}</td>
+ <td>${esc(x.semester)}</td><td>${esc(x.rating)}</td>
+ <td>${esc(x.note)}</td>
+ <td>${actionButtons("conduct",x.id,x)}</td></tr>
+ `).join("");
+
+ return `
+ ${canEdit()?panel("➕ Đánh giá hạnh kiểm",`
+ <form onsubmit="addConduct(event)">
+  <label>Học sinh</label>
+  <select id="conductStudent">${db.students.map(s=>`<option>${esc(s.name)}</option>`).join("")}</select>
+  <label>Học kỳ</label>
+  <select id="conductSemester"><option>Học kỳ I</option><option>Học kỳ II</option><option>Cả năm</option></select>
+  <label>Xếp loại</label>
+  <select id="conductRating"><option>Tốt</option><option>Khá</option><option>Đạt</option><option>Chưa đạt</option></select>
+  <label>Nhận xét</label><textarea id="conductNote"></textarea>
+  <button style="margin-top:15px">Lưu đánh giá</button>
+ </form>
+ `):""}
+ ${panel("⭐ Danh sách đánh giá",table(["STT","Học sinh","Học kỳ","Xếp loại","Nhận xét","Thao tác"],rows))}
+ `;
 }
 
-table {
-  width: 100%;
-  border-collapse: collapse;
-  background: white;
-  border-radius: 12px;
-  overflow: hidden;
+function addConduct(e){
+ e.preventDefault();
+
+ db.conduct.push({
+  id:uid(),
+  student:$("conductStudent").value,
+  semester:$("conductSemester").value,
+  rating:$("conductRating").value,
+  note:$("conductNote").value.trim()
+ });
+
+ saveData();
+ render();
 }
 
-th {
-  background: #f1f5f9;
-  color: #334155;
-  font-weight: 700;
-  text-align: left;
+/* =================================
+   13. THI ĐUA 4 TỔ - 32 TUẦN
+================================= */
+
+function groupsPage(){
+ let group=leaderGroup();
+ let selected=1;
+
+ let groups=[1,2,3,4].map(g=>{
+  let total=db.weeklyRecords.filter(x=>x.group===g).reduce((s,x)=>s+Number(x.score||0),0);
+  return `<div class="stat"><small>Tổ ${g}</small><strong>${total}</strong><span class="muted small">Tổng điểm thi đua</span></div>`;
+ }).join("");
+
+ let options="";
+ for(let i=1;i<=4;i++)options+=`<option value="${i}">Tổ ${i}</option>`;
+
+ let rows=db.weeklyRecords
+ .filter(x=>isTeacher()||x.group===group)
+ .map((x,i)=>`
+ <tr><td>${i+1}</td><td>Tổ ${x.group}</td>
+ <td>Tuần ${x.week}</td><td>${esc(x.content)}</td>
+ <td>${x.score}</td>
+ <td>${actionButtons("groups",x.id,x)}</td></tr>
+ `).join("");
+
+ let students=db.students.filter(s=>isTeacher()||s.group===group);
+
+ return `
+ <div class="stats">${groups}</div>
+ ${panel("📌 Danh sách thành viên",`
+ <div class="toolbar">
+  <select id="memberGroup" onchange="showMembers()">${options}</select>
+ </div>
+ <div id="memberList">${membersTable(1)}</div>
+ `)}
+ ${panel("🏆 Ghi nhận thi đua",`
+ ${isTeacher()||group?`
+ <form onsubmit="addWeekly(event)">
+  <div class="form-grid">
+   <div><label>Tổ</label><select id="weekGroup" ${!isTeacher()?"disabled":""}>
+   ${options}</select></div>
+   <div><label>Tuần</label><select id="weekNumber">
+   ${Array.from({length:32},(_,i)=>`<option value="${i+1}">Tuần ${i+1}</option>`).join("")}
+   </select></div>
+   <div><label>Điểm cộng / trừ</label><input id="weekScore" type="number" value="0" required></div>
+   <div><label>Nội dung</label><input id="weekContent" required></div>
+  </div>
+  <button style="margin-top:15px">Lưu thi đua</button>
+ </form>`:"<p class='muted'>Bạn chưa được phân công làm tổ trưởng.</p>"}
+ `)}
+ ${panel("📋 Lịch sử thi đua",table(["STT","Tổ","Tuần","Nội dung","Điểm","Thao tác"],rows))}
+ `;
 }
 
-th, td {
-  padding: 13px 15px;
-  border-bottom: 1px solid var(--border);
+function membersTable(g){
+ let arr=db.students.filter(s=>Number(s.group)===Number(g));
+ return table(["Mã HS","Họ tên","Giới tính"],arr.map(s=>
+ `<tr><td>${esc(s.code)}</td><td>${esc(s.name)}</td><td>${esc(s.gender)}</td></tr>`
+ ).join(""));
 }
 
-tr:hover td {
-  background: #f8fafc;
+function showMembers(){
+ $("memberList").innerHTML=membersTable($("memberGroup").value);
 }
 
-/* RESPONSIVE */
+function addWeekly(e){
+ e.preventDefault();
 
-@media (max-width: 850px) {
-  .sidebar {
-    width: 210px;
+ let group=Number($("weekGroup").value);
+
+ if(!canManageGroup(group))return notify("Bạn không có quyền quản lý tổ này.");
+
+ db.weeklyRecords.push({
+  id:uid(),
+  group,
+  week:Number($("weekNumber").value),
+  score:Number($("weekScore").value),
+  content:$("weekContent").value.trim()
+ });
+
+ saveData();
+ render();
+}
+
+/* =================================
+   14. QUẢN TRỊ
+================================= */
+
+function adminPage(){
+ let users=loadUsers();
+
+ let userRows=users.map((u,i)=>`
+ <tr>
+  <td>${i+1}</td><td>${esc(u.name)}</td><td>${esc(u.email)}</td>
+  <td><span class="tag">${esc(u.role||"USER")}</span></td>
+  <td>
+   <select id="role_${esc(u.id)}">
+    ${["USER","GVCN","ADMIN"].map(r=>`<option ${u.role===r?"selected":""}>${r}</option>`).join("")}
+   </select>
+  </td>
+  <td><button onclick="changeRole('${u.id}')">Cập nhật</button></td>
+ </tr>
+ `).join("");
+
+ return `
+ ${panel("⚙️ Cài đặt lớp học",`
+ <form onsubmit="saveSettings(event)">
+  <label>Tên lớp</label>
+  <input id="className" value="${esc(db.settings.className)}" required>
+  <button style="margin-top:12px">Lưu cài đặt</button>
+ </form>
+ `)}
+ ${panel("👨‍🏫 Phân công giáo viên chủ nhiệm",`
+ <form onsubmit="addTeacher(event)">
+  <label>Email GVCN</label>
+  <input id="teacherEmail" type="email" required>
+  <button style="margin-top:12px">Thêm GVCN</button>
+ </form>
+ <p class="hint">Email phải thuộc một tài khoản đã đăng ký.</p>
+ <p>${db.teachers.map(x=>`<span class="tag">${esc(x)}</span>`).join(" ")}</p>
+ `)}
+ ${panel("🏆 Phân công tổ trưởng",`
+ <form onsubmit="assignLeader(event)">
+  <label>Tổ</label>
+  <select id="leaderGroup">${[1,2,3,4].map(x=>`<option value="${x}">Tổ ${x}</option>`).join("")}</select>
+  <label>Email tài khoản tổ trưởng</label>
+  <input id="leaderEmail" type="email" required>
+  <button style="margin-top:12px">Phân công</button>
+ </form>
+ <hr>
+ ${[1,2,3,4].map(g=>`<p>Tổ ${g}: <b>${esc(db.groupLeaders[g]||"Chưa phân công")}</b></p>`).join("")}
+ `)}
+ ${panel("👥 Quản lý tài khoản",table(["STT","Họ tên","Email","Vai trò","Chọn vai trò","Cập nhật"],userRows))}
+ ${panel("💾 Sao lưu và khôi phục",`
+ <div class="toolbar">
+  <button onclick="backupData()">Tải bản sao lưu JSON</button>
+  <label class="secondary" style="padding:10px;border-radius:8px;cursor:pointer">
+   Khôi phục JSON
+   <input type="file" accept=".json,application/json" onchange="restoreData(event)" hidden>
+  </label>
+ </div>
+ <p class="hint">Khôi phục sẽ thay thế dữ liệu hiện tại. Hãy tải bản sao lưu trước khi thực hiện.</p>
+ `)}
+ `;
+}
+
+function changeRole(id){
+ if(!isAdmin())return;
+
+ let users=loadUsers();
+ let user=users.find(u=>u.id===id);
+ if(!user)return;
+
+ let role=$("role_"+id).value;
+
+ if(ADMIN_EMAILS.includes(user.email)&&role!=="ADMIN"){
+  return notify("Không thể hạ quyền email ADMIN cố định.");
+ }
+
+ user.role=role;
+ saveUsers(users);
+ notify("Đã cập nhật vai trò.");
+ render();
+}
+
+function addTeacher(e){
+ e.preventDefault();
+ if(!isAdmin())return;
+
+ let email=$("teacherEmail").value.trim().toLowerCase();
+
+ if(!loadUsers().some(u=>u.email===email)){
+  return notify("Email chưa có tài khoản.");
+ }
+
+ if(!db.teachers.includes(email))db.teachers.push(email);
+
+ saveData();
+ render();
+}
+
+function assignLeader(e){
+ e.preventDefault();
+ if(!isAdmin())return;
+
+ let group=Number($("leaderGroup").value);
+ let email=$("leaderEmail").value.trim().toLowerCase();
+
+ if(!loadUsers().some(u=>u.email===email)){
+  return notify("Email chưa có tài khoản.");
+ }
+
+ db.groupLeaders[group]=email;
+ saveData();
+ render();
+}
+
+function saveSettings(e){
+ e.preventDefault();
+ if(!isAdmin())return;
+
+ db.settings.className=$("className").value.trim();
+ saveData();
+ render();
+}
+
+/* =================================
+   15. SỬA / XÓA DỮ LIỆU
+================================= */
+
+const COLLECTIONS={
+ students:"students",
+ grades:"grades",
+ leaves:"leaves",
+ fund:"funds",
+ conduct:"conduct",
+ groups:"weeklyRecords"
+};
+
+function editItem(kind,id){
+ let key=COLLECTIONS[kind];
+ let item=db[key]?.find(x=>x.id===id);
+
+ if(!item||!canEditRecord(kind,item))return;
+
+ let fields={
+  students:["code","name","gender","dob","phone","group"],
+  grades:["student","subject","type","score"],
+  fund:["type","amount","date","description"],
+  conduct:["student","semester","rating","note"],
+  groups:["group","week","score","content"]
+ }[kind];
+
+ if(!fields)return;
+
+ let values={};
+
+ for(let f of fields){
+  let v=prompt("Nhập giá trị mới cho "+f+":",item[f]??"");
+  if(v===null)return;
+
+  if(["score","amount","group","week"].includes(f)){
+   if(v.trim()===""||!Number.isFinite(Number(v)))return notify("Giá trị không hợp lệ.");
+   values[f]=Number(v);
+  }else{
+   values[f]=v;
   }
+ }
 
-  .content {
-    padding: 20px;
-  }
+ Object.assign(item,values);
+ saveData();
+ render();
 }
 
-@media (max-width: 650px) {
-  .layout {
-    flex-direction: column;
-  }
+function deleteItem(kind,id){
+ let key=COLLECTIONS[kind];
+ let item=db[key]?.find(x=>x.id===id);
 
-  .sidebar {
-    width: 100%;
-    padding: 12px;
-  }
+ if(!item||!canEditRecord(kind,item))return;
 
-  .brand {
-    padding: 8px 10px 15px;
-  }
+ if(!confirm("Bạn có chắc chắn muốn xóa dữ liệu này?"))return;
 
-  .nav-list {
-    flex-direction: row;
-    overflow-x: auto;
-    padding-bottom: 8px;
-  }
-
-  .nav-btn {
-    width: auto;
-    white-space: nowrap;
-  }
-
-  .topbar {
-    padding: 14px;
-  }
-
-  .content {
-    padding: 15px;
-  }
-
-  .auth-card {
-    padding: 25px 20px;
-  }
+ db[key]=db[key].filter(x=>x.id!==id);
+ saveData();
+ render();
 }
+
+/* =================================
+   16. CSV
+================================= */
+
+function exportCSV(kind){
+ let rows=[];
+
+ if(kind==="students"){
+  rows=[["MaHS","HoTen","GioiTinh","NgaySinh","SDT","To"],
+  ...db.students.map(s=>[s.code,s.name,s.gender,s.dob,s.phone,s.group])];
+ }
+
+ let csv="\uFEFF"+rows.map(row=>
+  row.map(v=>'"'+String(v??"").replace(/"/g,'""')+'"').join(",")
+ ).join("\r\n");
+
+ let blob=new Blob([csv],{type:"text/csv;charset=utf-8"});
+ let url=URL.createObjectURL(blob);
+ let a=document.createElement("a");
+ a.href=url;
+ a.download="ClassMaster_HocSinh.csv";
+ a.click();
+ URL.revokeObjectURL(url);
+}
+
+/* =================================
+   17. SAO LƯU / KHÔI PHỤC
+================================= */
+
+function backupData(){
+ if(!isAdmin())return;
+
+ let backup={
+  version:2,
+  date:new Date().toISOString(),
+  users:loadUsers(),
+  data:db
+ };
+
+ let blob=new Blob(
+  [JSON.stringify(backup,null,2)],
+  {type:"application/json"}
+ );
+
+ let url=URL.createObjectURL(blob);
+ let a=document.createElement("a");
+ a.href=url;
+ a.download="ClassMaster_Backup.json";
+ a.click();
+ URL.revokeObjectURL(url);
+}
+
+function restoreData(e){
+ if(!isAdmin())return;
+
+ let file=e.target.files[0];
+ if(!file)return;
+
+ let reader=new FileReader();
+
+ reader.onload=()=>{
+  try{
+   let backup=JSON.parse(reader.result);
+
+   if(!backup.data||!Array.isArray(backup.data.students)){
+    throw new Error("File không hợp lệ.");
+   }
+
+   if(!confirm("Khôi phục dữ liệu sẽ thay thế dữ liệu hiện tại. Tiếp tục?"))return;
+
+   db={...freshData(),...backup.data};
+
+   if(Array.isArray(backup.users)){
+    saveUsers(backup.users);
+   }
+
+   saveData();
+   notify("Khôi phục dữ liệu thành công.");
+   render();
+
+  }catch(err){
+   notify("Không thể khôi phục: "+err.message);
+  }
+ };
+
+ reader.readAsText(file);
+}
+
+/* =================================
+   18. KHỞI ĐỘNG
+================================= */
+
+showAuth("login");
+
+</script>
+</body>
+</html>
