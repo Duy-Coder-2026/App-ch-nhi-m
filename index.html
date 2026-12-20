@@ -1,4 +1,3 @@
-
 <!DOCTYPE html>
 <html lang="vi">
 <head>
@@ -6,9 +5,12 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>TeachVN 3.0</title>
 
-<script src="https://cdn.jsdelivr.net/npm/xlsx/dist/xlsx.full.min.js"></script>
-<script src="https://unpkg.com/mammoth/mammoth.browser.min.js"></script>
-<script src="https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.min.js"></script>
+<script src="https://www.gstatic.com/firebasejs/10.14.1/firebase-app-compat.js"></script>
+<script src="https://www.gstatic.com/firebasejs/10.14.1/firebase-auth-compat.js"></script>
+<script src="https://www.gstatic.com/firebasejs/10.14.1/firebase-firestore-compat.js"></script>
+<script src="./TeachVN 3.0_files/xlsx.full.min.js.download"></script>
+<script src="./TeachVN 3.0_files/mammoth.browser.min.js.download"></script>
+<script src="./TeachVN 3.0_files/pdf.min.js.download"></script>
 
 <style>
 :root{
@@ -103,7 +105,7 @@ hr{border:0;border-top:1px solid var(--border);margin:18px 0}
 
 <body>
 
-<section id="auth">
+<section id="auth" class="hidden">
 <div class="auth-card">
 <div class="logo">🎓 TeachVN</div>
 <p class="muted">Hệ thống quản lý lớp học</p>
@@ -136,7 +138,7 @@ hr{border:0;border-top:1px solid var(--border);margin:18px 0}
 </form>
 
 <p id="authMessage"></p>
-<p class="small muted">Dữ liệu được lưu trên trình duyệt hiện tại.</p>
+<p class="small muted">Tài khoản và dữ liệu được đồng bộ qua Firebase.</p>
 </div>
 </section>
 
@@ -144,7 +146,7 @@ hr{border:0;border-top:1px solid var(--border);margin:18px 0}
 <aside class="sidebar">
 <div class="brand">🎓 TeachVN</div>
 <nav class="nav-list">
-<button class="nav-btn active" data-page="dashboard">🏠 Tổng quan</button>
+<button class="nav-btn" data-page="dashboard">🏠 Tổng quan</button>
 <button class="nav-btn" data-page="students">👨‍🎓 Học sinh</button>
 <button class="nav-btn" data-page="assignment">👥 Phân chia tổ</button>
 <button class="nav-btn" data-page="grades">📊 Quản lý điểm</button>
@@ -152,7 +154,7 @@ hr{border:0;border-top:1px solid var(--border);margin:18px 0}
 <button class="nav-btn" data-page="fund">💰 Quỹ lớp</button>
 <button class="nav-btn" data-page="conduct">⭐ Hạnh kiểm</button>
 <button class="nav-btn" data-page="groups">🏆 Thi đua 4 tổ</button>
-<button class="nav-btn hidden" id="adminNav" data-page="admin">⚙️ Quản trị</button>
+<button class="nav-btn" id="adminNav" data-page="admin">⚙️ Quản trị</button>
 </nav>
 </aside>
 
@@ -160,7 +162,7 @@ hr{border:0;border-top:1px solid var(--border);margin:18px 0}
 <header class="topbar">
 <h2 id="pageTitle">Tổng quan</h2>
 <div class="top-actions">
-<span id="userRole" class="role"></span>
+<span id="userRole" class="role">USER</span>
 <span id="userName" class="muted"></span>
 <button class="secondary" id="logoutBtn">Đăng xuất</button>
 </div>
@@ -180,8 +182,23 @@ const ADMIN_EMAILS=[
 "vietnammuonnam234567900@gmail.com"
 ];
 
-const USERS_KEY="classmaster_users_v3";
-const DATA_KEY="classmaster_data_v3";
+const USERS_COLLECTION="users";
+const DATA_DOCUMENT="classData/main";
+const LOCAL_DATA_KEY="teachvn_firebase_cache_v1";
+
+const firebaseConfig={
+apiKey:"AIzaSyAaL9AG7eanyw-8uK8JUNA53LSahb69X0Q",
+authDomain:"app-chu-nhiem-6faf8.firebaseapp.com",
+projectId:"app-chu-nhiem-6faf8",
+storageBucket:"app-chu-nhiem-6faf8.firebasestorage.app",
+messagingSenderId:"1007494836843",
+appId:"1:1007494836843:web:46e2a6da38306f1705772e",
+measurementId:"G-EN103TVW4L"
+};
+
+if(!firebase.apps.length)firebase.initializeApp(firebaseConfig);
+const auth=firebase.auth();
+const firestore=firebase.firestore();
 
 const DEFAULT_VIOLATIONS=[
 {id:"v1",name:"Nói chuyện",points:1},
@@ -212,8 +229,7 @@ return {
 students:[],grades:[],leaves:[],funds:[],conduct:[],
 teachers:[],groupLeaders:{},groupDeputies:{},
 groupColumns:{1:[],2:[],3:[],4:[]},
-weeklyRecords:[],
-weeklyStudentRecords:[],
+weeklyRecords:[],weeklyStudentRecords:[],
 violationTypes:DEFAULT_VIOLATIONS.map(x=>({...x})),
 weeklySettings:{good:0,fair:2,pass:5},
 positions:{
@@ -226,36 +242,15 @@ settings:{className:"Lớp của tôi"}
 
 let currentUser=null;
 let currentPage="dashboard";
-let db=loadData();
+let db=freshData();
 let pendingImport=[];
+let usersCache=[];
+let authActionInProgress=false;
+let dataSaveQueue=Promise.resolve();
 
-function $(id){return document.getElementById(id)}
-function uid(){return Date.now().toString(36)+Math.random().toString(36).slice(2,8)}
-function today(){return new Date().toISOString().slice(0,10)}
-function money(v){return Number(v||0).toLocaleString("vi-VN")+" đ"}
-
-function loadUsers(){
-try{
-const v=JSON.parse(localStorage.getItem(USERS_KEY)||"[]");
-return Array.isArray(v)?v:[];
-}catch{return []}
-}
-
-function saveUsers(users){
-try{
-localStorage.setItem(USERS_KEY,JSON.stringify(users));
-return true;
-}catch(e){
-alert("Không thể lưu tài khoản. Bộ nhớ trình duyệt có thể đã đầy.");
-return false;
-}
-}
-
-function loadData(){
-try{
-const old=JSON.parse(localStorage.getItem(DATA_KEY)||"{}");
+function normalizeData(old){
 const base=freshData();
-const data={...base,...old};
+const data={...base,...(old||{})};
 
 ["students","grades","leaves","funds","conduct","teachers","weeklyRecords","weeklyStudentRecords"]
 .forEach(k=>{if(!Array.isArray(data[k]))data[k]=[]});
@@ -271,21 +266,113 @@ data.violationTypes=Array.isArray(data.violationTypes)&&data.violationTypes.leng
 data.weeklySettings={...base.weeklySettings,...(data.weeklySettings||{})};
 
 return data;
-}catch(e){
-console.error(e);
+}
+
+function loadUsers(){
+return usersCache.slice();
+}
+
+async function refreshUsers(){
+if(!isAdmin()){
+usersCache=[];
+return usersCache;
+}
+const snap=await firestore.collection(USERS_COLLECTION).get();
+usersCache=snap.docs.map(doc=>({id:doc.id,...doc.data()}));
+return usersCache;
+}
+
+async function saveUsers(users){
+if(!isAdmin())return false;
+try{
+const batch=firestore.batch();
+
+users.forEach(user=>{
+if(!user.id)return;
+const ref=firestore.collection(USERS_COLLECTION).doc(user.id);
+batch.set(ref,{
+name:user.name||"",
+email:(user.email||"").toLowerCase(),
+role:user.role||"USER",
+updatedAt:firebase.firestore.FieldValue.serverTimestamp()
+},{merge:true});
+});
+
+await batch.commit();
+usersCache=users.map(({password,...user})=>({...user}));
+return true;
+}catch(error){
+console.error(error);
+alert("Không thể cập nhật tài khoản: "+firebaseErrorMessage(error));
+return false;
+}
+}
+
+function loadData(){
+try{
+return normalizeData(JSON.parse(localStorage.getItem(LOCAL_DATA_KEY)||"null"));
+}catch{
 return freshData();
 }
+
+}
+  async function loadCloudData(){
+const snap=await firestore.doc(DATA_DOCUMENT).get();
+
+if(snap.exists&&snap.data().data){
+db=normalizeData(snap.data().data);
+}else{
+db=freshData();
+await saveData();
+}
+
+try{
+localStorage.setItem(LOCAL_DATA_KEY,JSON.stringify(db));
+}catch(e){}
+
+return db;
 }
 
 function saveData(){
 try{
-localStorage.setItem(DATA_KEY,JSON.stringify(db));
+localStorage.setItem(LOCAL_DATA_KEY,JSON.stringify(db));
+}catch(e){}
+
+if(!currentUser)return true;
+
+const snapshot=JSON.parse(JSON.stringify(db));
+
+dataSaveQueue=dataSaveQueue.then(()=>firestore.doc(DATA_DOCUMENT).set({
+data:snapshot,
+updatedAt:firebase.firestore.FieldValue.serverTimestamp(),
+updatedBy:currentUser.uid
+},{merge:true})).catch(error=>{
+console.error("Firebase save error:",error);
+alert("Không thể đồng bộ dữ liệu lên Firebase: "+firebaseErrorMessage(error));
+});
+
 return true;
-}catch(e){
-alert("Không thể lưu dữ liệu. Bộ nhớ trình duyệt có thể đã đầy.");
-return false;
 }
+
+function firebaseErrorMessage(error){
+const messages={
+"auth/email-already-in-use":"Email này đã được đăng ký.",
+"auth/invalid-email":"Địa chỉ email không hợp lệ.",
+"auth/weak-password":"Mật khẩu cần có ít nhất 6 ký tự.",
+"auth/user-not-found":"Không tìm thấy tài khoản.",
+"auth/wrong-password":"Mật khẩu không chính xác.",
+"auth/invalid-credential":"Email hoặc mật khẩu không chính xác.",
+"auth/too-many-requests":"Bạn thử đăng nhập quá nhiều lần. Hãy thử lại sau.",
+"permission-denied":"Firebase từ chối quyền truy cập. Hãy kiểm tra Firestore Security Rules.",
+"unavailable":"Không thể kết nối Firebase. Hãy kiểm tra Internet."
+};
+return messages[error.code]||error.message||"Đã xảy ra lỗi không xác định.";
 }
+
+function $(id){return document.getElementById(id)}
+function uid(){return Date.now().toString(36)+Math.random().toString(36).slice(2,8)}
+function today(){return new Date().toISOString().slice(0,10)}
+function money(v){return Number(v||0).toLocaleString("vi-VN")+" đ"}
 
 function esc(v){
 return String(v??"").replace(/[&<>"']/g,c=>({
@@ -293,30 +380,53 @@ return String(v??"").replace(/[&<>"']/g,c=>({
 }[c]));
 }
 
-function findStudent(name){return db.students.find(s=>s.name===name)}
+function findStudent(name){
+return db.students.find(s=>s.name===name);
+}
 
 function isAdmin(){
-return !!currentUser&&(ADMIN_EMAILS.includes(currentUser.email)||currentUser.role==="ADMIN");
+return !!currentUser&&(
+ADMIN_EMAILS.includes((currentUser.email||"").toLowerCase())||
+currentUser.role==="ADMIN"
+);
 }
+
 function isTeacher(){
-return isAdmin()||!!currentUser&&(currentUser.role==="GVCN"||db.teachers.includes(currentUser.email));
+return isAdmin()||!!currentUser&&(
+currentUser.role==="GVCN"||
+db.teachers.includes(currentUser.email)
+);
 }
+
 function leaderGroup(){
 if(!currentUser)return null;
-for(let i=1;i<=4;i++)if(db.groupLeaders[i]===currentUser.email)return i;
+for(let i=1;i<=4;i++){
+if(db.groupLeaders[i]===currentUser.email)return i;
+}
 return null;
 }
+
 function deputyGroup(){
 if(!currentUser)return null;
-for(let i=1;i<=4;i++)if(db.groupDeputies[i]===currentUser.email)return i;
+for(let i=1;i<=4;i++){
+if(db.groupDeputies[i]===currentUser.email)return i;
+}
 return null;
 }
-function hasPosition(key){return !!currentUser&&db.positions[key]===currentUser.email}
-function isRedStar(){return !!currentUser&&db.positions.redStars.includes(currentUser.email)}
+
+function hasPosition(key){
+return !!currentUser&&db.positions[key]===currentUser.email;
+}
+
+function isRedStar(){
+return !!currentUser&&db.positions.redStars.includes(currentUser.email);
+}
+
 function customPositionsOfUser(){
 if(!currentUser)return [];
 return db.positions.custom.filter(p=>p.email===currentUser.email);
 }
+
 function roleName(){
 if(isAdmin())return "ADMIN";
 if(isTeacher())return "GVCN";
@@ -327,19 +437,26 @@ if(hasPosition("viceDiscipline"))return "LP KỈ LUẬT";
 if(isRedStar())return "SAO ĐỎ";
 if(leaderGroup())return "TỔ TRƯỞNG";
 if(deputyGroup())return "TỔ PHÓ";
+
 const custom=customPositionsOfUser();
 if(custom.length)return custom.map(x=>x.name).join(", ");
+
 return "HỌC SINH";
 }
-function canEdit(){return isTeacher()}
+
+function canEdit(){
+return isTeacher();
+}
+
 function canManageGroup(){
 return isTeacher()||hasPosition("president")||!!leaderGroup()||!!deputyGroup();
 }
+
 function canRecordConduct(){
 return isTeacher()||isRedStar()||hasPosition("viceDiscipline");
 }
 
-/* ĐĂNG NHẬP */
+/* ĐĂNG NHẬP FIREBASE */
 
 function showAuth(mode){
 $("loginForm").classList.toggle("hidden",mode!=="login");
@@ -348,11 +465,42 @@ $("showLogin").classList.toggle("secondary",mode!=="login");
 $("showRegister").classList.toggle("secondary",mode!=="register");
 $("authMessage").textContent="";
 }
+
 $("showLogin").onclick=()=>showAuth("login");
 $("showRegister").onclick=()=>showAuth("register");
 
-$("registerForm").onsubmit=function(e){
+async function loadUserProfile(firebaseUser){
+const ref=firestore.collection(USERS_COLLECTION).doc(firebaseUser.uid);
+const snap=await ref.get();
+
+if(snap.exists){
+return {
+id:firebaseUser.uid,
+uid:firebaseUser.uid,
+...snap.data(),
+email:firebaseUser.email
+};
+}
+
+const profile={
+name:firebaseUser.displayName||firebaseUser.email.split("@")[0],
+email:firebaseUser.email,
+role:ADMIN_EMAILS.includes(firebaseUser.email.toLowerCase())?"ADMIN":"USER",
+createdAt:firebase.firestore.FieldValue.serverTimestamp()
+};
+
+await ref.set(profile);
+
+return {
+id:firebaseUser.uid,
+uid:firebaseUser.uid,
+...profile
+};
+}
+
+$("registerForm").onsubmit=async function(e){
 e.preventDefault();
+
 const name=$("registerName").value.trim();
 const email=$("registerEmail").value.trim().toLowerCase();
 const password=$("registerPassword").value;
@@ -361,70 +509,137 @@ if(password!==$("confirmPassword").value){
 $("authMessage").textContent="Mật khẩu xác nhận không khớp.";
 return;
 }
-const users=loadUsers();
-if(users.some(u=>u.email===email)){
-$("authMessage").textContent="Email đã được đăng ký.";
+
+if(password.length<6){
+$("authMessage").textContent="Mật khẩu cần có ít nhất 6 ký tự.";
 return;
 }
-users.push({
-id:uid(),name,email,password,
-role:ADMIN_EMAILS.includes(email)?"ADMIN":"USER"
+
+try{
+authActionInProgress=true;
+
+const credential=await auth.createUserWithEmailAndPassword(email,password);
+
+await credential.user.updateProfile({displayName:name});
+
+const role=ADMIN_EMAILS.includes(email)?"ADMIN":"USER";
+
+await firestore.collection(USERS_COLLECTION).doc(credential.user.uid).set({
+name,
+email,
+role,
+createdAt:firebase.firestore.FieldValue.serverTimestamp()
 });
-if(!saveUsers(users))return;
-$("loginEmail").value=email;
-showAuth("login");
-$("authMessage").textContent="Đăng ký thành công. Hãy đăng nhập.";
+
+currentUser={
+id:credential.user.uid,
+uid:credential.user.uid,
+name,
+email,
+role
 };
 
-$("loginForm").onsubmit=function(e){
+await refreshUsers();
+await loadCloudData();
+
+authActionInProgress=false;
+enterApp();
+
+}catch(error){
+authActionInProgress=false;
+$("authMessage").textContent=firebaseErrorMessage(error);
+}
+};
+
+$("loginForm").onsubmit=async function(e){
 e.preventDefault();
+
 const email=$("loginEmail").value.trim().toLowerCase();
 const password=$("loginPassword").value;
-const user=loadUsers().find(u=>u.email===email&&u.password===password);
-if(!user){
-$("authMessage").textContent="Email hoặc mật khẩu không chính xác.";
-return;
+
+try{
+authActionInProgress=true;
+
+const credential=await auth.signInWithEmailAndPassword(email,password);
+
+currentUser=await loadUserProfile(credential.user);
+
+if(ADMIN_EMAILS.includes(email.toLowerCase())){
+currentUser.role="ADMIN";
 }
-currentUser={...user};
-if(ADMIN_EMAILS.includes(email))currentUser.role="ADMIN";
+
+await refreshUsers();
+await loadCloudData();
+
+authActionInProgress=false;
 enterApp();
+
+}catch(error){
+authActionInProgress=false;
+$("authMessage").textContent=firebaseErrorMessage(error);
+}
 };
 
 function enterApp(){
 $("auth").classList.add("hidden");
 $("app").classList.remove("hidden");
+
 $("userName").textContent=currentUser.name||currentUser.email;
 $("userRole").textContent=roleName();
+
 $("adminNav").classList.toggle("hidden",!isAdmin());
+
 goPage("dashboard");
 }
 
-$("logoutBtn").onclick=function(){
+$("logoutBtn").onclick=async function(){
+try{
+await auth.signOut();
+}catch(error){
+alert(firebaseErrorMessage(error));
+return;
+}
+
 currentUser=null;
+usersCache=[];
+
 $("app").classList.add("hidden");
 $("auth").classList.remove("hidden");
 $("loginPassword").value="";
+
 showAuth("login");
 };
 
 /* ĐIỀU HƯỚNG */
 
 document.querySelectorAll(".nav-btn").forEach(button=>{
-button.addEventListener("click",function(){goPage(this.dataset.page)});
+button.addEventListener("click",function(){
+goPage(this.dataset.page);
+});
 });
 
 function goPage(page){
 if(!PAGES[page])return;
-if(page==="admin"&&!isAdmin())return alert("Bạn không có quyền truy cập.");
-if(page==="assignment"&&!canManageGroup())return alert("Bạn không có quyền truy cập chức năng này.");
+
+if(page==="admin"&&!isAdmin()){
+return alert("Bạn không có quyền truy cập.");
+}
+
+if(page==="assignment"&&!canManageGroup()){
+return alert("Bạn không có quyền truy cập chức năng này.");
+}
 
 currentPage=page;
+
 $("pageTitle").textContent=TITLES[page];
+
 document.querySelectorAll(".nav-btn").forEach(button=>{
 button.classList.toggle("active",button.dataset.page===page);
 });
+
 const root=$("pageContent");
 root.replaceChildren();
+
 try{
 root.innerHTML=PAGES[page]();
 }catch(error){
@@ -436,6 +651,7 @@ root.innerHTML=`<section class="panel"><h3>Không thể tải trang</h3><p>${esc
 function panel(title,content){
 return `<section class="panel"><h3>${title}</h3>${content}</section>`;
 }
+
 function table(headers,rows){
 return `<div class="table-wrap"><table>
 <thead><tr>${headers.map(x=>`<th>${x}</th>`).join("")}</tr></thead>
@@ -444,23 +660,37 @@ return `<div class="table-wrap"><table>
 }
 
 const COLLECTIONS={
-students:"students",grades:"grades",leaves:"leaves",
-fund:"funds",conduct:"conduct",groups:"weeklyRecords"
+students:"students",
+grades:"grades",
+leaves:"leaves",
+fund:"funds",
+conduct:"conduct",
+groups:"weeklyRecords"
 };
 
 function canEditItem(kind,item){
 if(isTeacher())return true;
-if(kind==="groups")return Number(leaderGroup()||deputyGroup())===Number(item.group);
-if(kind==="conduct")return isRedStar()||hasPosition("viceDiscipline");
+
+if(kind==="groups"){
+return Number(leaderGroup()||deputyGroup())===Number(item.group);
+}
+
+if(kind==="conduct"){
+return isRedStar()||hasPosition("viceDiscipline");
+}
+
 return false;
 }
+
 function actions(kind,item){
 if(!canEditItem(kind,item))return "";
+
 return `<div class="actions">
 <button class="secondary" onclick="editItem('${kind}','${item.id}')">Sửa</button>
 <button class="danger" onclick="deleteItem('${kind}','${item.id}')">Xóa</button>
 </div>`;
 }
+
 function statsCard(icon,label,value){
 return `<div class="stat"><div>${icon}</div><small>${label}</small><strong>${value}</strong></div>`;
 }
@@ -502,9 +732,15 @@ ${panel("⚡ Truy cập nhanh",`
 
 function studentsPage(){
 const rows=db.students.map((s,i)=>`
-<tr><td>${i+1}</td><td>${esc(s.code)}</td><td>${esc(s.name)}</td>
-<td>${esc(s.gender)}</td><td>${esc(s.dob)}</td><td>${esc(s.phone)}</td>
-<td>${actions("students",s)}</td></tr>`).join("");
+<tr>
+<td>${i+1}</td>
+<td>${esc(s.code)}</td>
+<td>${esc(s.name)}</td>
+<td>${esc(s.gender)}</td>
+<td>${esc(s.dob)}</td>
+<td>${esc(s.phone)}</td>
+<td>${actions("students",s)}</td>
+</tr>`).join("");
 
 return `
 ${canEdit()?panel("➕ Thêm học sinh",`
@@ -546,23 +782,32 @@ ${panel("📋 Danh sách học sinh",`
 function addStudent(e){
 e.preventDefault();
 if(!canEdit())return;
+
 const code=$("stCode").value.trim();
-if(db.students.some(x=>x.code.toLowerCase()===code.toLowerCase()))return alert("Mã học sinh đã tồn tại.");
-db.students.push({
-id:uid(),code,name:$("stName").value.trim(),
-gender:$("stGender").value,dob:$("stDob").value,
-phone:$("stPhone").value.trim(),group:null
-});
-saveData();goPage("students");
+
+if(db.students.some(x=>x.code.toLowerCase()===code.toLowerCase())){
+return alert("Mã học sinh đã tồn tại.");
 }
 
-/* NHẬP FILE */
+db.students.push({
+id:uid(),
+code,
+name:$("stName").value.trim(),
+gender:$("stGender").value,
+dob:$("stDob").value,
+phone:$("stPhone").value.trim(),
+group:null
+});
 
-function normalizeHeader(value){
+saveData();
+goPage("students");
+}
+  function normalizeHeader(value){
 return String(value??"").trim().toLowerCase()
 .normalize("NFD").replace(/[\u0300-\u036f]/g,"")
 .replace(/đ/g,"d").replace(/[^a-z0-9]/g,"");
 }
+
 const HEADER_ALIASES={
 code:["mahs","ma","mahocsinh","studentid","code"],
 name:["hoten","ten","fullname","name","tenhocsinh"],
@@ -570,36 +815,47 @@ gender:["gioitinh","gender","sex"],
 dob:["ngaysinh","dob","birthday","dateofbirth"],
 phone:["sdt","dienthoai","sodienthoai","phone","phonenumber"]
 };
+
 function detectColumns(header){
 const result={};
 header.forEach((h,i)=>{
 const key=normalizeHeader(h);
-for(const field in HEADER_ALIASES)if(HEADER_ALIASES[field].includes(key))result[field]=i;
+for(const field in HEADER_ALIASES){
+if(HEADER_ALIASES[field].includes(key))result[field]=i;
+}
 });
 return result;
 }
+
 function parseCSV(text){
 const firstLine=text.split(/\r?\n/)[0]||"";
 const delimiter=firstLine.split(";").length>firstLine.split(",").length?";":",";
 const rows=[];let row=[],value="",quoted=false;
 text=text.replace(/^\uFEFF/,"");
+
 for(let i=0;i<text.length;i++){
 const c=text[i];
+
 if(c==='"'){
 if(quoted&&text[i+1]==='"'){value+='"';i++}
 else quoted=!quoted;
-}else if(c===delimiter&&!quoted){row.push(value);value=""}
-else if((c==="\n"||c==="\r")&&!quoted){
+}else if(c===delimiter&&!quoted){
+row.push(value);value="";
+}else if((c==="\n"||c==="\r")&&!quoted){
 if(c==="\r"&&text[i+1]==="\n")i++;
 row.push(value);
 if(row.some(x=>String(x).trim()))rows.push(row);
 row=[];value="";
-}else value+=c;
+}else{
+value+=c;
 }
+}
+
 row.push(value);
 if(row.some(x=>String(x).trim()))rows.push(row);
 return rows;
 }
+
 function excelDate(value){
 if(typeof value==="number"&&window.XLSX){
 const date=XLSX.SSF.parse_date_code(value);
@@ -607,132 +863,223 @@ if(date)return `${date.y}-${String(date.m).padStart(2,"0")}-${String(date.d).pad
 }
 return normalizeDate(value);
 }
+
 function normalizeDate(value){
 if(value instanceof Date&&!isNaN(value)){
 return `${value.getFullYear()}-${String(value.getMonth()+1).padStart(2,"0")}-${String(value.getDate()).padStart(2,"0")}`;
 }
 const s=String(value??"").trim();
 if(!s)return "";
+
 let m=s.match(/^(\d{1,2})[\/.-](\d{1,2})[\/.-](\d{4})$/);
 if(m)return `${m[3]}-${m[2].padStart(2,"0")}-${m[1].padStart(2,"0")}`;
+
 m=s.match(/^(\d{4})[\/.-](\d{1,2})[\/.-](\d{1,2})$/);
 if(m)return `${m[1]}-${m[2].padStart(2,"0")}-${m[3].padStart(2,"0")}`;
+
 return s;
 }
+
 function rowsToStudents(rows){
 if(!rows.length)return [];
+
 const headerIndex=rows.findIndex(r=>{
 const c=detectColumns(r);
 return c.code!==undefined&&c.name!==undefined;
 });
+
 let columns,dataRows;
-if(headerIndex>=0){columns=detectColumns(rows[headerIndex]);dataRows=rows.slice(headerIndex+1)}
-else{columns={code:0,name:1,gender:2,dob:3,phone:4};dataRows=rows}
+
+if(headerIndex>=0){
+columns=detectColumns(rows[headerIndex]);
+dataRows=rows.slice(headerIndex+1);
+}else{
+columns={code:0,name:1,gender:2,dob:3,phone:4};
+dataRows=rows;
+}
+
 return dataRows.map((r,index)=>({
-line:index+1,code:String(r[columns.code]??"").trim(),
+line:index+1,
+code:String(r[columns.code]??"").trim(),
 name:String(r[columns.name]??"").trim(),
 gender:String(r[columns.gender]??"").trim(),
-dob:excelDate(r[columns.dob]),phone:String(r[columns.phone]??"").trim()
+dob:excelDate(r[columns.dob]),
+phone:String(r[columns.phone]??"").trim()
 })).filter(x=>x.code||x.name);
 }
+
 async function readExcel(file){
 const buffer=await file.arrayBuffer();
 const workbook=XLSX.read(buffer,{type:"array",cellDates:true});
 return XLSX.utils.sheet_to_json(workbook.Sheets[workbook.SheetNames[0]],{header:1,defval:""});
 }
+
 async function readWord(file){
 const buffer=await file.arrayBuffer();
 const result=await mammoth.convertToHtml({arrayBuffer:buffer});
 const doc=new DOMParser().parseFromString(result.value,"text/html");
-const rows=[...doc.querySelectorAll("tr")].map(tr=>[...tr.querySelectorAll("th,td")].map(td=>td.textContent.trim())).filter(r=>r.length);
+
+const rows=[...doc.querySelectorAll("tr")].map(tr=>
+[...tr.querySelectorAll("th,td")].map(td=>td.textContent.trim())
+).filter(r=>r.length);
+
 if(rows.length)return rows;
+
 const raw=await mammoth.extractRawText({arrayBuffer:buffer});
 return parseCSV(raw.value.replace(/\t/g,","));
 }
+
 async function readPDF(file){
 const buffer=await file.arrayBuffer();
 const pdf=await pdfjsLib.getDocument({data:buffer}).promise;
 const rows=[];
+
 for(let p=1;p<=pdf.numPages;p++){
 const page=await pdf.getPage(p);
 const content=await page.getTextContent();
 const items=content.items.map(x=>x.str).filter(Boolean);
 if(items.length)rows.push(items);
 }
-if(!rows.length)throw new Error("PDF không có lớp văn bản để trích xuất. Nếu đây là PDF scan từ ảnh, cần OCR trước khi nhập.");
+
+if(!rows.length){
+throw new Error("PDF không có lớp văn bản để trích xuất. Nếu đây là PDF scan từ ảnh, cần OCR trước khi nhập.");
+}
+
 return rows;
 }
+
 async function previewStudentFile(){
 if(!canEdit())return;
+
 const file=$("studentFile").files[0];
 if(!file)return alert("Bạn chưa chọn file.");
+
 const ext=file.name.split(".").pop().toLowerCase();
+
 $("importMessage").textContent="Đang đọc dữ liệu...";
-$("importPreview").innerHTML="";pendingImport=[];
+$("importPreview").innerHTML="";
+pendingImport=[];
+
 try{
 let rows=[];
+
 if(ext==="csv")rows=parseCSV(await file.text());
 else if(ext==="xlsx"||ext==="xls")rows=await readExcel(file);
 else if(ext==="docx")rows=await readWord(file);
 else if(ext==="pdf")rows=await readPDF(file);
 else throw new Error("Định dạng file không được hỗ trợ.");
+
 pendingImport=rowsToStudents(rows);
-if(!pendingImport.length)throw new Error("Không tìm thấy dữ liệu học sinh.");
-validateImport();renderImportPreview();
+
+if(!pendingImport.length){
+throw new Error("Không tìm thấy dữ liệu học sinh.");
+}
+
+validateImport();
+renderImportPreview();
+
 }catch(error){
 $("importMessage").textContent="Lỗi: "+error.message;
 $("importMessage").className="small bad";
 }
 }
+
 function validateImport(){
 const existing=new Set(db.students.map(s=>String(s.code).toLowerCase()));
 const seen=new Set();
+
 pendingImport.forEach(s=>{
 s.error="";
+
 if(!s.code)s.error="Thiếu mã học sinh";
 else if(!s.name)s.error="Thiếu họ tên";
 else if(existing.has(s.code.toLowerCase()))s.error="Mã HS đã tồn tại";
 else if(seen.has(s.code.toLowerCase()))s.error="Mã HS bị trùng trong file";
+
 if(s.code)seen.add(s.code.toLowerCase());
 s.selected=!s.error;
 });
 }
+
 function renderImportPreview(){
 const valid=pendingImport.filter(s=>!s.error).length;
 const invalid=pendingImport.length-valid;
+
 $("importMessage").innerHTML=`Tìm thấy <b>${pendingImport.length}</b> dòng dữ liệu. <span class="good">${valid} hợp lệ</span>, <span class="bad">${invalid} lỗi/trùng</span>.`;
+
 const rows=pendingImport.map((s,i)=>`
-<tr><td><input type="checkbox" style="width:auto" ${s.selected?"checked":""} onchange="toggleImportRow(${i},this.checked)" ${s.error?"disabled":""}></td>
-<td>${i+1}</td><td>${esc(s.code)}</td><td>${esc(s.name)}</td><td>${esc(s.gender)}</td><td>${esc(s.dob)}</td><td>${esc(s.phone)}</td>
-<td class="${s.error?"bad":"good"}">${s.error||"Hợp lệ"}</td></tr>`).join("");
-$("importPreview").innerHTML=`<section class="panel"><h3>🔎 Xem trước dữ liệu nhập</h3>
-<div class="toolbar"><button class="success" onclick="confirmImport()">Xác nhận nhập học sinh</button><button class="secondary" onclick="cancelImport()">Hủy</button></div>
-${table(["Chọn","STT","Mã HS","Họ tên","Giới tính","Ngày sinh","SĐT","Kiểm tra"],rows)}</section>`;
+<tr>
+<td><input type="checkbox" style="width:auto" ${s.selected?"checked":""} onchange="toggleImportRow(${i},this.checked)" ${s.error?"disabled":""}></td>
+<td>${i+1}</td>
+<td>${esc(s.code)}</td>
+<td>${esc(s.name)}</td>
+<td>${esc(s.gender)}</td>
+<td>${esc(s.dob)}</td>
+<td>${esc(s.phone)}</td>
+<td class="${s.error?"bad":"good"}">${s.error||"Hợp lệ"}</td>
+</tr>`).join("");
+
+$("importPreview").innerHTML=`<section class="panel">
+<h3>🔎 Xem trước dữ liệu nhập</h3>
+<div class="toolbar">
+<button class="success" onclick="confirmImport()">Xác nhận nhập học sinh</button>
+<button class="secondary" onclick="cancelImport()">Hủy</button>
+</div>
+${table(["Chọn","STT","Mã HS","Họ tên","Giới tính","Ngày sinh","SĐT","Kiểm tra"],rows)}
+</section>`;
 }
-function toggleImportRow(index,checked){pendingImport[index].selected=checked}
+
+function toggleImportRow(index,checked){
+pendingImport[index].selected=checked;
+}
+
 function confirmImport(){
 if(!canEdit())return;
+
 const selected=pendingImport.filter(s=>s.selected&&!s.error);
 if(!selected.length)return alert("Không có dòng hợp lệ được chọn.");
+
 let count=0;
+
 selected.forEach(s=>{
 if(db.students.some(x=>String(x.code).toLowerCase()===s.code.toLowerCase()))return;
-db.students.push({id:uid(),code:s.code,name:s.name,gender:s.gender||"Chưa cập nhật",dob:s.dob||"",phone:s.phone||"",group:null});
+
+db.students.push({
+id:uid(),
+code:s.code,
+name:s.name,
+gender:s.gender||"Chưa cập nhật",
+dob:s.dob||"",
+phone:s.phone||"",
+group:null
+});
 count++;
 });
-saveData();pendingImport=[];
+
+saveData();
+pendingImport=[];
 alert(`Đã nhập thành công ${count} học sinh. Học sinh chưa được phân tổ.`);
 goPage("students");
 }
-function cancelImport(){pendingImport=[];$("importPreview").innerHTML="";$("importMessage").textContent=""}
+
+function cancelImport(){
+pendingImport=[];
+$("importPreview").innerHTML="";
+$("importMessage").textContent="";
+}
+
 function downloadTemplate(){
 const csv="\uFEFFMaHS,HoTen,GioiTinh,NgaySinh,SDT\r\nHS001,Nguyen Van A,Nam,12/02/2012,0123456789";
 downloadBlob(csv,"TeachVN_Mau_HocSinh.csv","text/csv;charset=utf-8");
 }
+
 function downloadBlob(content,name,type){
 const blob=new Blob([content],{type});
 const url=URL.createObjectURL(blob);
-const a=document.createElement("a");a.href=url;a.download=name;a.click();
+const a=document.createElement("a");
+a.href=url;
+a.download=name;
+a.click();
 setTimeout(()=>URL.revokeObjectURL(url),1000);
 }
 
@@ -740,20 +1087,29 @@ setTimeout(()=>URL.revokeObjectURL(url),1000);
 
 function assignmentPage(){
 if(!canManageGroup())return "<p>Không có quyền truy cập.</p>";
+
 const unassigned=db.students.filter(s=>!s.group);
+
 const groupPanels=[1,2,3,4].map(g=>{
 const members=db.students.filter(s=>Number(s.group)===g);
+
 return panel(`👥 Tổ ${g} (${members.length} học sinh)`,`
-<div class="toolbar"><select id="assign_${g}">
+<div class="toolbar">
+<select id="assign_${g}">
 <option value="">Chọn học sinh chưa phân tổ</option>
 ${unassigned.map(s=>`<option value="${s.id}">${esc(s.name)} - ${esc(s.code)}</option>`).join("")}
-</select><button onclick="assignStudent(${g})">Thêm vào tổ</button></div>
+</select>
+<button onclick="assignStudent(${g})">Thêm vào tổ</button>
+</div>
 ${members.length?members.map(s=>`
-<div class="member-card"><b>${esc(s.name)}</b> <span class="muted small">(${esc(s.code)})</span>
+<div class="member-card">
+<b>${esc(s.name)}</b>
+<span class="muted small">(${esc(s.code)})</span>
 ${canEdit()?`<button class="danger" onclick="removeFromGroup('${s.id}')">Bỏ khỏi tổ</button>`:""}
 </div>`).join(""):"<p class='muted'>Chưa có thành viên.</p>"}
 `);
 }).join("");
+
 return `
 ${panel("📌 Tình trạng phân tổ",`
 <p>Tổng học sinh: <b>${db.students.length}</b></p>
@@ -762,101 +1118,180 @@ ${panel("📌 Tình trạng phân tổ",`
 `)}
 ${isTeacher()?panel("⚡ Phân tổ tự động",`
 <p class="muted small">Chia lần lượt học sinh chưa được phân tổ vào 4 tổ để số lượng tương đối đồng đều.</p>
-<div class="toolbar"><button onclick="autoAssign()">Tự động chia 4 tổ</button>
-<button class="danger" onclick="resetAssignment()">Đặt lại phân công tổ</button></div>
+<div class="toolbar">
+<button onclick="autoAssign()">Tự động chia 4 tổ</button>
+<button class="danger" onclick="resetAssignment()">Đặt lại phân công tổ</button>
+</div>
 <p class="small muted">Đặt lại sẽ bỏ phân tổ của học sinh và xóa phân công tổ trưởng, tổ phó. Lịch sử thi đua, học sinh và các dữ liệu khác vẫn được giữ nguyên.</p>
 `):""}
 ${groupPanels}`;
 }
+
 function assignStudent(group){
 if(!canManageGroup())return;
+
 const id=$("assign_"+group).value;
 const student=db.students.find(s=>s.id===id);
+
 if(!student)return alert("Hãy chọn học sinh.");
-student.group=group;saveData();goPage("assignment");
+
+student.group=group;
+saveData();
+goPage("assignment");
 }
+
 function removeFromGroup(id){
 if(!canManageGroup())return;
+
 const s=db.students.find(x=>x.id===id);
 if(!s)return;
-s.group=null;saveData();goPage("assignment");
+
+s.group=null;
+saveData();
+goPage("assignment");
 }
+
 function autoAssign(){
 if(!isTeacher())return;
+
 const arr=db.students.filter(s=>!s.group);
 if(!arr.length)return alert("Không còn học sinh chưa phân tổ.");
+
 const counts=[1,2,3,4].map(g=>db.students.filter(s=>Number(s.group)===g).length);
+
 arr.forEach(s=>{
-const min=Math.min(...counts);const index=counts.indexOf(min);
-s.group=index+1;counts[index]++;
+const min=Math.min(...counts);
+const index=counts.indexOf(min);
+s.group=index+1;
+counts[index]++;
 });
-saveData();alert("Đã phân tổ tự động.");goPage("assignment");
+
+saveData();
+alert("Đã phân tổ tự động.");
+goPage("assignment");
 }
+
 function resetAssignment(){
 if(!isTeacher())return;
-if(!confirm("Bạn chắc chắn muốn đặt lại phân công tổ?\n\nTất cả học sinh sẽ chuyển về trạng thái chưa phân tổ. Phân công tổ trưởng và tổ phó cũng sẽ được xóa.\n\nLịch sử thi đua, học sinh, điểm số và các dữ liệu khác vẫn được giữ nguyên."))return;
+if(!confirm("Bạn chắc chắn muốn đặt lại phân tổ?"))return;
+
 db.students.forEach(s=>s.group=null);
-db.groupLeaders={1:"",2:"",3:"",4:""};
-db.groupDeputies={1:"",2:"",3:"",4:""};
-saveData();alert("Đã đặt lại phân công tổ.");goPage("assignment");
+db.groupLeaders={};
+db.groupDeputies={};
+
+saveData();
+alert("Đã đặt lại phân công tổ.");
+goPage("assignment");
 }
 
 /* QUẢN LÝ ĐIỂM */
 
 function gradesPage(){
-const rows=db.grades.map((g,i)=>`
-<tr><td>${i+1}</td><td>${esc(g.student)}</td><td>${esc(g.subject)}</td><td>${esc(g.type)}</td><td>${esc(g.score)}</td><td>${actions("grades",g)}</td></tr>`).join("");
+const rows=db.grades.map((x,i)=>`
+<tr>
+<td>${i+1}</td>
+<td>${esc(x.student)}</td>
+<td>${esc(x.subject)}</td>
+<td>${esc(x.type)}</td>
+<td>${esc(x.score)}</td>
+<td>${esc(x.date)}</td>
+<td>${actions("grades",x)}</td>
+</tr>`).join("");
+
 return `
-${canEdit()?panel("➕ Nhập điểm",`
+${canEdit()?panel("➕ Thêm điểm",`
 <form onsubmit="addGrade(event)">
 <div class="form-grid">
 <div><label>Học sinh</label><select id="gradeStudent" required>${db.students.map(s=>`<option>${esc(s.name)}</option>`).join("")}</select></div>
 <div><label>Môn học</label><input id="gradeSubject" required></div>
 <div><label>Loại điểm</label><select id="gradeType"><option>Miệng</option><option>15 phút</option><option>Giữa kỳ</option><option>Cuối kỳ</option></select></div>
 <div><label>Điểm</label><input id="gradeScore" type="number" min="0" max="10" step="0.1" required></div>
-</div><button style="margin-top:15px">Lưu điểm</button>
+</div>
+<button style="margin-top:12px">Lưu điểm</button>
 </form>
 `):""}
-${panel("📊 Bảng điểm",table(["STT","Học sinh","Môn học","Loại điểm","Điểm","Thao tác"],rows))}
+${panel("📊 Bảng điểm",table(["STT","Học sinh","Môn học","Loại điểm","Điểm","Ngày","Thao tác"],rows))}
 `;
 }
+
 function addGrade(e){
-e.preventDefault();if(!canEdit())return;
+e.preventDefault();
+if(!canEdit())return;
+
 const score=Number($("gradeScore").value);
-if(score<0||score>10)return alert("Điểm phải từ 0 đến 10.");
-db.grades.push({id:uid(),student:$("gradeStudent").value,subject:$("gradeSubject").value.trim(),type:$("gradeType").value,score});
-saveData();goPage("grades");
+if(!Number.isFinite(score)||score<0||score>10)return alert("Điểm phải từ 0 đến 10.");
+
+db.grades.push({
+id:uid(),
+student:$("gradeStudent").value,
+subject:$("gradeSubject").value.trim(),
+type:$("gradeType").value,
+score,
+date:today()
+});
+
+saveData();
+goPage("grades");
 }
 
 /* GIẤY XIN PHÉP */
 
 function leavesPage(){
 const rows=db.leaves.map((x,i)=>`
-<tr><td>${i+1}</td><td>${esc(x.student)}</td><td>${esc(x.date)}</td><td>${esc(x.reason)}</td>
-<td><span class="tag">${esc(x.status)}</span></td><td>${isTeacher()?`
-<div class="actions"><button class="success" onclick="setLeave('${x.id}','Đã duyệt')">Duyệt</button>
-<button class="danger" onclick="setLeave('${x.id}','Từ chối')">Từ chối</button></div>`:""}</td></tr>`).join("");
+<tr>
+<td>${i+1}</td>
+<td>${esc(x.student)}</td>
+<td>${esc(x.date)}</td>
+<td>${esc(x.reason)}</td>
+<td><span class="tag">${esc(x.status)}</span></td>
+<td>${isTeacher()?`
+<div class="actions">
+<button class="success" onclick="setLeave('${x.id}','Đã duyệt')">Duyệt</button>
+<button class="danger" onclick="setLeave('${x.id}','Từ chối')">Từ chối</button>
+</div>`:""}</td>
+</tr>`).join("");
+
 return `
 ${panel("➕ Tạo đơn xin phép",`
 <form onsubmit="addLeave(event)">
-<label>Học sinh</label><select id="leaveStudent" required>${db.students.map(s=>`<option>${esc(s.name)}</option>`).join("")}</select>
-<label>Ngày nghỉ</label><input id="leaveDate" type="date" required>
-<label>Lý do</label><textarea id="leaveReason" required></textarea>
+<label>Học sinh</label>
+<select id="leaveStudent" required>${db.students.map(s=>`<option>${esc(s.name)}</option>`).join("")}</select>
+<label>Ngày nghỉ</label>
+<input id="leaveDate" type="date" required>
+<label>Lý do</label>
+<textarea id="leaveReason" required></textarea>
 <button style="margin-top:12px">Gửi đơn</button>
 </form>
 `)}
 ${panel("📋 Danh sách đơn",table(["STT","Học sinh","Ngày nghỉ","Lý do","Trạng thái","Xử lý"],rows))}
 `;
 }
+
 function addLeave(e){
 e.preventDefault();
-db.leaves.push({id:uid(),student:$("leaveStudent").value,date:$("leaveDate").value,reason:$("leaveReason").value.trim(),status:"Chờ duyệt"});
-saveData();goPage("leaves");
+
+db.leaves.push({
+id:uid(),
+student:$("leaveStudent").value,
+date:$("leaveDate").value,
+reason:$("leaveReason").value.trim(),
+status:"Chờ duyệt"
+});
+
+saveData();
+goPage("leaves");
 }
+
 function setLeave(id,status){
 if(!isTeacher())return alert("Không có quyền.");
+
 const item=db.leaves.find(x=>x.id===id);
-if(item){item.status=status;saveData();goPage("leaves")}
+
+if(item){
+item.status=status;
+saveData();
+goPage("leaves");
+}
 }
 
 /* QUỸ LỚP */
@@ -864,10 +1299,23 @@ if(item){item.status=status;saveData();goPage("leaves")}
 function fundPage(){
 const income=db.funds.filter(x=>x.type==="Thu").reduce((s,x)=>s+Number(x.amount),0);
 const expense=db.funds.filter(x=>x.type==="Chi").reduce((s,x)=>s+Number(x.amount),0);
+
 const rows=db.funds.map((x,i)=>`
-<tr><td>${i+1}</td><td>${esc(x.date)}</td><td>${esc(x.description)}</td><td><span class="tag">${esc(x.type)}</span></td><td>${money(x.amount)}</td><td>${actions("fund",x)}</td></tr>`).join("");
+<tr>
+<td>${i+1}</td>
+<td>${esc(x.date)}</td>
+<td>${esc(x.description)}</td>
+<td><span class="tag">${esc(x.type)}</span></td>
+<td>${money(x.amount)}</td>
+<td>${actions("fund",x)}</td>
+</tr>`).join("");
+
 return `
-<div class="stats">${statsCard("📥","Tổng thu",money(income))}${statsCard("📤","Tổng chi",money(expense))}${statsCard("💰","Số dư",money(income-expense))}</div>
+<div class="stats">
+${statsCard("📥","Tổng thu",money(income))}
+${statsCard("📤","Tổng chi",money(expense))}
+${statsCard("💰","Số dư",money(income-expense))}
+</div>
 ${canEdit()?panel("➕ Ghi nhận thu chi",`
 <form onsubmit="addFund(event)">
 <div class="form-grid">
@@ -875,38 +1323,65 @@ ${canEdit()?panel("➕ Ghi nhận thu chi",`
 <div><label>Số tiền</label><input id="fundAmount" type="number" min="1" required></div>
 <div><label>Ngày giao dịch</label><input id="fundDate" type="date" value="${today()}" required></div>
 <div><label>Nội dung</label><input id="fundDesc" required></div>
-</div><button style="margin-top:15px">Lưu giao dịch</button>
+</div>
+<button style="margin-top:15px">Lưu giao dịch</button>
 </form>
 `):""}
 ${panel("📒 Lịch sử giao dịch",`
-<div class="toolbar"><input id="fundSearch" placeholder="Tìm giao dịch..." oninput="searchTable('fundSearch','fundTable')"></div>
+<div class="toolbar">
+<input id="fundSearch" placeholder="Tìm giao dịch..." oninput="searchTable('fundSearch','fundTable')">
+</div>
 <div id="fundTable">${table(["STT","Ngày","Nội dung","Loại","Số tiền","Thao tác"],rows)}</div>
 `)}
 `;
 }
+
 function addFund(e){
-e.preventDefault();if(!canEdit())return;
+e.preventDefault();
+if(!canEdit())return;
+
 const amount=Number($("fundAmount").value);
 if(!Number.isFinite(amount)||amount<=0)return alert("Số tiền không hợp lệ.");
-db.funds.push({id:uid(),type:$("fundType").value,amount,date:$("fundDate").value,description:$("fundDesc").value.trim()});
-saveData();goPage("fund");
+
+db.funds.push({
+id:uid(),
+type:$("fundType").value,
+amount,
+date:$("fundDate").value,
+description:$("fundDesc").value.trim()
+});
+
+saveData();
+goPage("fund");
 }
 
 /* HẠNH KIỂM */
 
 function conductPage(){
 const total=db.students.length;
+
 const rows=db.conduct.map((x,i)=>`
-<tr><td>${i+1}</td><td>${esc(x.semester)}</td><td>${Number(x.total||0)}</td><td>${Number(x.good||0)}</td>
-<td>${Number(x.fair||0)}</td><td>${Number(x.pass||0)}</td><td>${Number(x.poor||0)}</td><td>${esc(x.date||"")}</td>
-<td>${isTeacher()?`<button class="danger" onclick="deleteConduct('${x.id}')">Xóa</button>`:""}</td></tr>`).join("");
+<tr>
+<td>${i+1}</td>
+<td>${esc(x.semester)}</td>
+<td>${Number(x.total||0)}</td>
+<td>${Number(x.good||0)}</td>
+<td>${Number(x.fair||0)}</td>
+<td>${Number(x.pass||0)}</td>
+<td>${Number(x.poor||0)}</td>
+<td>${esc(x.date||"")}</td>
+<td>${isTeacher()?`<button class="danger" onclick="deleteConduct('${x.id}')">Xóa</button>`:""}</td>
+</tr>`).join("");
+
 const oldRecords=db.conduct.filter(x=>x.student||x.rating);
+
 return `
 ${canRecordConduct()?panel("➕ Nhập xếp loại hạnh kiểm",`
 ${total===0?`<p class="bad">Chưa có học sinh trong danh sách.</p>`:`
 <form onsubmit="addConduct(event)">
 <div class="notice">Tổng số học sinh hiện tại: <b>${total}</b>. Số học sinh hạnh kiểm khác được tính từ tổng số học sinh trừ số học sinh hạnh kiểm tốt.</div>
-<label>Học kỳ</label><select id="conductSemester"><option>Học kỳ I</option><option>Học kỳ II</option><option>Cả năm</option></select>
+<label>Học kỳ</label>
+<select id="conductSemester"><option>Học kỳ I</option><option>Học kỳ II</option><option>Cả năm</option></select>
 <div class="form-grid">
 <div><label>Số học sinh hạnh kiểm tốt</label><input id="conductGood" type="number" min="0" max="${total}" step="1" value="0" oninput="updateOtherConduct()" required></div>
 <div><label>Số học sinh hạnh kiểm khác (tự động)</label><div class="count-box"><strong id="otherConductCount">${total}</strong><p class="small muted">Tổng học sinh - Hạnh kiểm tốt</p></div></div>
@@ -928,13 +1403,21 @@ ${table(["STT","Học sinh","Học kỳ","Xếp loại","Nhận xét"],oldRecord
 `):""}
 `;
 }
+
 function updateOtherConduct(){
 const total=db.students.length;
 const good=Number($("conductGood")?.value||0);
 const other=total-good;
-if($("otherConductCount"))$("otherConductCount").textContent=other>=0?other:"Không hợp lệ";
-const fair=Number($("conductFair")?.value||0),pass=Number($("conductPass")?.value||0),poor=Number($("conductPoor")?.value||0);
+
+if($("otherConductCount")){
+$("otherConductCount").textContent=other>=0?other:"Không hợp lệ";
+}
+
+const fair=Number($("conductFair")?.value||0);
+const pass=Number($("conductPass")?.value||0);
+const poor=Number($("conductPoor")?.value||0);
 const sum=fair+pass+poor;
+
 if($("conductValidation")){
 if(good<0||good>total){
 $("conductValidation").textContent="Số học sinh hạnh kiểm tốt không được vượt quá tổng số học sinh.";
@@ -948,62 +1431,116 @@ $("conductValidation").className="small good";
 }
 }
 }
+
 function addConduct(e){
-e.preventDefault();if(!canRecordConduct())return;
+e.preventDefault();
+if(!canRecordConduct())return;
+
 const total=db.students.length;
-const good=Number($("conductGood").value),fair=Number($("conductFair").value),pass=Number($("conductPass").value),poor=Number($("conductPoor").value);
+const good=Number($("conductGood").value);
+const fair=Number($("conductFair").value);
+const pass=Number($("conductPass").value);
+const poor=Number($("conductPoor").value);
 const other=total-good;
-if([good,fair,pass,poor].some(x=>!Number.isInteger(x)||x<0))return alert("Các số lượng phải là số nguyên không âm.");
-if(good>total)return alert("Số học sinh hạnh kiểm tốt không được vượt quá tổng số học sinh.");
-if(fair+pass+poor!==other)return alert(`Tổng Khá + Đạt + Chưa đạt phải bằng ${other}.`);
+
+if([good,fair,pass,poor].some(x=>!Number.isInteger(x)||x<0)){
+return alert("Các số lượng phải là số nguyên không âm.");
+}
+
+if(good>total){
+return alert("Số học sinh hạnh kiểm tốt không được vượt quá tổng số học sinh.");
+}
+
+if(fair+pass+poor!==other){
+return alert(`Tổng Khá + Đạt + Chưa đạt phải bằng ${other}.`);
+}
+
 const semester=$("conductSemester").value;
+
 if(db.conduct.some(x=>x.semester===semester&&!x.student)){
 if(!confirm(`Đã có thống kê ${semester}. Bạn có muốn lưu thêm một bản ghi mới không?`))return;
 }
-db.conduct.push({id:uid(),semester,total,good,fair,pass,poor,otherTotal:other,date:today()});
-saveData();goPage("conduct");
+
+db.conduct.push({
+id:uid(),semester,total,good,fair,pass,poor,otherTotal:other,date:today()
+});
+
+saveData();
+goPage("conduct");
 }
+
 function deleteConduct(id){
 if(!isTeacher())return;
 if(!confirm("Bạn chắc chắn muốn xóa thống kê này?"))return;
-db.conduct=db.conduct.filter(x=>x.id!==id);saveData();goPage("conduct");
-}
 
-/* THI ĐUA THEO TỪNG HỌC SINH */
+db.conduct=db.conduct.filter(x=>x.id!==id);
+saveData();
+goPage("conduct");
+}
+  /* THI ĐUA THEO TỪNG HỌC SINH */
 
 function getWeeklyRecord(studentId,group,week){
-let record=db.weeklyStudentRecords.find(x=>x.studentId===studentId&&Number(x.group)===Number(group)&&Number(x.week)===Number(week));
+let record=db.weeklyStudentRecords.find(x=>
+x.studentId===studentId&&
+Number(x.group)===Number(group)&&
+Number(x.week)===Number(week)
+);
+
 if(!record){
 const student=db.students.find(s=>s.id===studentId);
-record={id:uid(),studentId,student:student?.name||"",group:Number(group),week:Number(week),speakingCount:0,violations:[],note:""};
+
+record={
+id:uid(),
+studentId,
+student:student?.name||"",
+group:Number(group),
+week:Number(week),
+speakingCount:0,
+violations:[],
+note:""
+};
+
 db.weeklyStudentRecords.push(record);
 }
+
 if(!Array.isArray(record.violations))record.violations=[];
 return record;
 }
+
 function recordPenalty(record){
 return record.violations.reduce((sum,v)=>sum+Number(v.points||0),0);
 }
+
 function ratingFor(record){
 const points=recordPenalty(record);
 const s=db.weeklySettings;
+
 if(points<=Number(s.good))return "Tốt";
 if(points<=Number(s.fair))return "Khá";
 if(points<=Number(s.pass))return "Đạt";
+
 return "Chưa đạt";
 }
+
 function groupWeekRecords(group,week){
-return db.weeklyStudentRecords.filter(r=>Number(r.group)===Number(group)&&Number(r.week)===Number(week));
+return db.weeklyStudentRecords.filter(r=>
+Number(r.group)===Number(group)&&
+Number(r.week)===Number(week)
+);
 }
+
 function groupSummary(group,week){
 const records=groupWeekRecords(group,week);
 const members=db.students.filter(s=>Number(s.group)===Number(group));
 const penalties=records.reduce((sum,r)=>sum+recordPenalty(r),0);
 const speaking=records.reduce((sum,r)=>sum+Number(r.speakingCount||0),0);
 const counts={Tốt:0,Khá:0,Đạt:0,"Chưa đạt":0};
+
 records.forEach(r=>counts[ratingFor(r)]++);
+
 return {group,members:members.length,records:records.length,penalties,speaking,counts};
 }
+
 function weeklyRanking(week){
 return [1,2,3,4].map(g=>groupSummary(g,week)).sort((a,b)=>{
 if(a.penalties!==b.penalties)return a.penalties-b.penalties;
@@ -1011,42 +1548,87 @@ if(a.speaking!==b.speaking)return b.speaking-a.speaking;
 return a.group-b.group;
 });
 }
+
 function weeklyRecordTable(group,week){
 const students=db.students.filter(s=>Number(s.group)===Number(group));
+
 const rows=students.map((s,i)=>{
-const r=db.weeklyStudentRecords.find(x=>x.studentId===s.id&&Number(x.week)===Number(week)&&Number(x.group)===Number(group));
+const r=db.weeklyStudentRecords.find(x=>
+x.studentId===s.id&&
+Number(x.week)===Number(week)&&
+Number(x.group)===Number(group)
+);
+
 const penalty=r?recordPenalty(r):0;
 const rating=r?ratingFor(r):"Chưa ghi nhận";
-const violationText=r&&r.violations.length?r.violations.map(v=>`${esc(v.name)} (${v.points}đ)`).join("<br>"):"—";
-return `<tr><td>${i+1}</td><td>${esc(s.code)}</td><td>${esc(s.name)}</td>
-<td>${r?Number(r.speakingCount||0):0}</td><td>${violationText}</td><td>${penalty}</td><td><span class="tag">${rating}</span></td>
-<td><button onclick="selectWeeklyStudent('${s.id}',${group},${week})">Cập nhật</button></td></tr>`;
+
+const violationText=r&&r.violations.length?
+r.violations.map(v=>`${esc(v.name)} (${v.points}đ)`).join("<br>"):"—";
+
+return `<tr>
+<td>${i+1}</td>
+<td>${esc(s.code)}</td>
+<td>${esc(s.name)}</td>
+<td>${r?Number(r.speakingCount||0):0}</td>
+<td>${violationText}</td>
+<td>${penalty}</td>
+<td><span class="tag">${rating}</span></td>
+<td><button onclick="selectWeeklyStudent('${s.id}',${group},${week})">Cập nhật</button></td>
+</tr>`;
 }).join("");
+
 return table(["STT","Mã HS","Học sinh","Phát biểu","Vi phạm","Điểm trừ","Xếp loại","Thao tác"],rows);
 }
+
 function groupsPage(){
 const ownGroup=leaderGroup()||deputyGroup();
 const selectedGroup=ownGroup||1;
 const selectedWeek=Number(window.weekView||1);
+
 const summaries=[1,2,3,4].map(g=>groupSummary(g,selectedWeek));
 const rank=weeklyRanking(selectedWeek);
+
 const rankRows=rank.map((r,i)=>`
-<tr class="${i===0?"rank-1":""}"><td>${i+1}</td><td><b>Tổ ${r.group}</b></td><td>${r.members}</td>
-<td>${r.speaking}</td><td>${r.penalties}</td><td>${r.counts.Tốt}</td><td>${r.counts.Khá}</td><td>${r.counts.Đạt}</td><td>${r.counts["Chưa đạt"]}</td></tr>`).join("");
-const groupOptions=[1,2,3,4].filter(g=>isTeacher()||g===Number(ownGroup)).map(g=>`<option value="${g}" ${g===selectedGroup?"selected":""}>Tổ ${g}</option>`).join("");
+<tr class="${i===0?"rank-1":""}">
+<td>${i+1}</td>
+<td><b>Tổ ${r.group}</b></td>
+<td>${r.members}</td>
+<td>${r.speaking}</td>
+<td>${r.penalties}</td>
+<td>${r.counts.Tốt}</td>
+<td>${r.counts.Khá}</td>
+<td>${r.counts.Đạt}</td>
+<td>${r.counts["Chưa đạt"]}</td>
+</tr>`).join("");
+
+const groupOptions=[1,2,3,4]
+.filter(g=>isTeacher()||g===Number(ownGroup))
+.map(g=>`<option value="${g}" ${g===selectedGroup?"selected":""}>Tổ ${g}</option>`)
+.join("");
+
 const students=db.students.filter(s=>Number(s.group)===Number(selectedGroup));
+
 return `
 <div class="toolbar">
 <label style="margin:0">Chọn tuần</label>
-<select id="weekView" onchange="changeWeekView(this.value)">${Array.from({length:32},(_,i)=>`<option value="${i+1}" ${i+1===selectedWeek?"selected":""}>Tuần ${i+1}</option>`).join("")}</select>
+<select id="weekView" onchange="changeWeekView(this.value)">
+${Array.from({length:32},(_,i)=>`
+<option value="${i+1}" ${i+1===selectedWeek?"selected":""}>Tuần ${i+1}</option>
+`).join("")}
+</select>
 </div>
+
 ${panel("🏆 Xếp hạng thi đua 4 tổ",`
 <p class="small muted">Cách xếp hạng: tổ có tổng điểm vi phạm thấp hơn được xếp trên. Nếu bằng điểm, tổ có số lần phát biểu cao hơn được xếp trên.</p>
 ${table(["Hạng","Tổ","Sĩ số","Phát biểu","Điểm trừ","Tốt","Khá","Đạt","Chưa đạt"],rankRows)}
 `)}
+
 ${panel("📊 Thống kê các tổ",`
-<div class="stats">${summaries.map(r=>statsCard("🏆","Tổ "+r.group,r.penalties+" điểm trừ")).join("")}</div>
+<div class="stats">
+${summaries.map(r=>statsCard("🏆","Tổ "+r.group,r.penalties+" điểm trừ")).join("")}
+</div>
 `)}
+
 ${panel("👨‍🎓 Thành viên tổ",`
 <div class="toolbar">
 <label style="margin:0">Chọn tổ</label>
@@ -1054,121 +1636,218 @@ ${panel("👨‍🎓 Thành viên tổ",`
 </div>
 <div id="memberList">${memberTable(selectedGroup)}</div>
 `)}
+
 ${(isTeacher()||ownGroup)?panel("📝 Theo dõi thi đua từng học sinh",`
 <div class="form-grid">
-<div><label>Tổ</label><select id="weekGroup" ${!isTeacher()?"disabled":""} onchange="refreshWeeklyStudents()">${groupOptions}</select></div>
-<div><label>Tuần</label><select id="weekNumber" onchange="refreshWeeklyStudents()">${Array.from({length:32},(_,i)=>`<option value="${i+1}" ${i+1===selectedWeek?"selected":""}>Tuần ${i+1}</option>`).join("")}</select></div>
-<div class="wide"><label>Học sinh</label><select id="weeklyStudent">${students.map(s=>`<option value="${s.id}">${esc(s.name)} - ${esc(s.code)}</option>`).join("")}</select></div>
+<div>
+<label>Tổ</label>
+<select id="weekGroup" ${!isTeacher()?"disabled":""} onchange="refreshWeeklyStudents()">${groupOptions}</select>
+</div>
+<div>
+<label>Tuần</label>
+<select id="weekNumber" onchange="refreshWeeklyStudents()">
+${Array.from({length:32},(_,i)=>`
+<option value="${i+1}" ${i+1===selectedWeek?"selected":""}>Tuần ${i+1}</option>
+`).join("")}
+</select>
+</div>
+<div class="wide">
+<label>Học sinh</label>
+<select id="weeklyStudent">
+${students.map(s=>`<option value="${s.id}">${esc(s.name)} - ${esc(s.code)}</option>`).join("")}
+</select>
+</div>
 </div>
 <div class="toolbar" style="margin-top:14px">
 <button onclick="loadWeeklyStudentForm()">Mở hồ sơ học sinh</button>
 </div>
 <div id="weeklyStudentForm"></div>
 `):"<p>Bạn chưa được phân công tổ trưởng hoặc tổ phó.</p>"}
+
 ${panel("📋 Bảng theo dõi học sinh trong tuần",`
 <div id="weeklyTable">${weeklyRecordTable(selectedGroup,selectedWeek)}</div>
 `)}
+
 ${panel("📚 Lịch sử thi đua cũ",`
 <p class="small muted">Các bản ghi thi đua từ phiên bản cũ được giữ nguyên và hiển thị bên dưới.</p>
-${table(["Tổ","Tuần","Nội dung","Điểm"],db.weeklyRecords.map(x=>`<tr><td>Tổ ${x.group}</td><td>${x.week}</td><td>${esc(x.content)}</td><td>${x.score}</td></tr>`).join(""))}
+${table(["Tổ","Tuần","Nội dung","Điểm"],db.weeklyRecords.map(x=>`
+<tr><td>Tổ ${x.group}</td><td>${x.week}</td><td>${esc(x.content)}</td><td>${x.score}</td></tr>
+`).join(""))}
 `)}
 `;
 }
+
 window.weekView=window.weekView||1;
+
 function changeWeekView(value){
 window.weekView=Number(value);
 goPage("groups");
 }
+
 function memberTable(group){
 const arr=db.students.filter(s=>Number(s.group)===Number(group));
-return table(["Mã HS","Họ tên","Giới tính"],arr.map(s=>`<tr><td>${esc(s.code)}</td><td>${esc(s.name)}</td><td>${esc(s.gender)}</td></tr>`).join(""));
+
+return table(["Mã HS","Họ tên","Giới tính"],arr.map(s=>`
+<tr>
+<td>${esc(s.code)}</td>
+<td>${esc(s.name)}</td>
+<td>${esc(s.gender)}</td>
+</tr>`).join(""));
 }
+
 function showMembers(){
 const group=Number($("memberGroup").value);
 $("memberList").innerHTML=memberTable(group);
 }
+
 function refreshWeeklyStudents(){
 const group=Number($("weekGroup").value);
 const select=$("weeklyStudent");
 if(!select)return;
+
 const arr=db.students.filter(s=>Number(s.group)===group);
-select.innerHTML=arr.map(s=>`<option value="${s.id}">${esc(s.name)} - ${esc(s.code)}</option>`).join("");
+
+select.innerHTML=arr.map(s=>
+`<option value="${s.id}">${esc(s.name)} - ${esc(s.code)}</option>`
+).join("");
+
 $("weeklyStudentForm").innerHTML="";
 }
+
 function loadWeeklyStudentForm(){
 const group=Number($("weekGroup").value);
 const week=Number($("weekNumber").value);
 const studentId=$("weeklyStudent").value;
+
 if(!studentId)return alert("Tổ này chưa có học sinh.");
+
 selectWeeklyStudent(studentId,group,week);
 }
+
 function selectWeeklyStudent(studentId,group,week){
-if(!isTeacher()&&Number(group)!==Number(leaderGroup()||deputyGroup()))return alert("Bạn không có quyền cập nhật tổ này.");
+if(!isTeacher()&&Number(group)!==Number(leaderGroup()||deputyGroup())){
+return alert("Bạn không có quyền cập nhật tổ này.");
+}
+
 const student=db.students.find(s=>s.id===studentId);
 if(!student)return;
+
 const record=getWeeklyRecord(studentId,group,week);
-const violations=record.violations.map((v,i)=>`
+
+const violations=record.violations.map(v=>`
 <div class="violation-item">
-<span>${esc(v.name)} – <b>${v.points} điểm</b>${v.detail?"<br><small>"+esc(v.detail)+"</small>":""}</span>
+<span>
+${esc(v.name)} – <b>${v.points} điểm</b>
+${v.detail?"<br><small>"+esc(v.detail)+"</small>":""}
+</span>
 <button class="danger" onclick="removeWeeklyViolation('${record.id}','${v.id}')">Xóa</button>
-</div>`).join("");
+</div>
+`).join("");
+
 $("weeklyStudentForm").innerHTML=`
 <section class="panel">
 <h3>Hồ sơ thi đua: ${esc(student.name)}</h3>
+
 <form onsubmit="saveWeeklyStudent(event,'${record.id}')">
 <div class="form-grid">
-<div><label>Số lần phát biểu</label><input id="weeklySpeaking" type="number" min="0" step="1" value="${record.speakingCount}" required></div>
-<div><label>Điểm bị trừ hiện tại</label><input value="${recordPenalty(record)}" disabled></div>
-<div class="wide"><label>Nhận xét</label><textarea id="weeklyNote">${esc(record.note||"")}</textarea></div>
+<div>
+<label>Số lần phát biểu</label>
+<input id="weeklySpeaking" type="number" min="0" step="1" value="${record.speakingCount}" required>
+</div>
+<div>
+<label>Điểm bị trừ hiện tại</label>
+<input value="${recordPenalty(record)}" disabled>
+</div>
+<div class="wide">
+<label>Nhận xét</label>
+<textarea id="weeklyNote">${esc(record.note||"")}</textarea>
+</div>
 </div>
 <button style="margin-top:12px">Lưu thông tin tuần</button>
 </form>
+
 <hr>
 <h4>➕ Thêm vi phạm</h4>
+
 <div class="form-grid">
-<div><label>Loại vi phạm</label><select id="weeklyViolationType">
-${db.violationTypes.map(v=>`<option value="${v.id}">${esc(v.name)} – ${v.points} điểm</option>`).join("")}
-</select></div>
-<div><label>Ghi chú chi tiết (nếu có)</label><input id="weeklyViolationDetail" placeholder="Ví dụ: Vi phạm trong giờ Toán"></div>
+<div>
+<label>Loại vi phạm</label>
+<select id="weeklyViolationType">
+${db.violationTypes.map(v=>`
+<option value="${v.id}">${esc(v.name)} – ${v.points} điểm</option>
+`).join("")}
+</select>
 </div>
+<div>
+<label>Ghi chú chi tiết (nếu có)</label>
+<input id="weeklyViolationDetail" placeholder="Ví dụ: Vi phạm trong giờ Toán">
+</div>
+</div>
+
 <button style="margin-top:12px" onclick="addWeeklyViolation('${studentId}',${group},${week})">Thêm vi phạm</button>
+
 <h4 style="margin-top:20px">Danh sách vi phạm</h4>
 <div class="violation-list">${violations||'<p class="muted">Chưa có vi phạm.</p>'}</div>
+
 <hr>
 <p>Tổng điểm bị trừ: <b>${recordPenalty(record)}</b></p>
 <p>Xếp loại tuần: <span class="tag">${ratingFor(record)}</span></p>
 </section>`;
 }
+
 function saveWeeklyStudent(e,recordId){
 e.preventDefault();
+
 const r=db.weeklyStudentRecords.find(x=>x.id===recordId);
 if(!r)return;
+
 const count=Number($("weeklySpeaking").value);
-if(!Number.isInteger(count)||count<0)return alert("Số lần phát biểu phải là số nguyên không âm.");
+
+if(!Number.isInteger(count)||count<0){
+return alert("Số lần phát biểu phải là số nguyên không âm.");
+}
+
 r.speakingCount=count;
 r.note=$("weeklyNote").value.trim();
+
 saveData();
 selectWeeklyStudent(r.studentId,r.group,r.week);
 goPage("groups");
 }
+
 function addWeeklyViolation(studentId,group,week){
-if(!isTeacher()&&Number(group)!==Number(leaderGroup()||deputyGroup()))return alert("Không có quyền.");
+if(!isTeacher()&&Number(group)!==Number(leaderGroup()||deputyGroup())){
+return alert("Không có quyền.");
+}
+
 const type=db.violationTypes.find(v=>v.id===$("weeklyViolationType").value);
 if(!type)return alert("Hãy chọn loại vi phạm.");
+
 const record=getWeeklyRecord(studentId,group,week);
+
 record.violations.push({
-id:uid(),typeId:type.id,name:type.name,
-points:Number(type.points),detail:$("weeklyViolationDetail").value.trim()
+id:uid(),
+typeId:type.id,
+name:type.name,
+points:Number(type.points),
+detail:$("weeklyViolationDetail").value.trim()
 });
+
 saveData();
 selectWeeklyStudent(studentId,group,week);
 goPage("groups");
 }
+
 function removeWeeklyViolation(recordId,violationId){
 const record=db.weeklyStudentRecords.find(x=>x.id===recordId);
 if(!record)return;
-if(!isTeacher()&&Number(record.group)!==Number(leaderGroup()||deputyGroup()))return alert("Không có quyền.");
+
+if(!isTeacher()&&Number(record.group)!==Number(leaderGroup()||deputyGroup())){
+return alert("Không có quyền.");
+}
+
 record.violations=record.violations.filter(v=>v.id!==violationId);
+
 saveData();
 selectWeeklyStudent(record.studentId,record.group,record.week);
 goPage("groups");
@@ -1177,68 +1856,136 @@ goPage("groups");
 /* QUẢN TRỊ */
 
 function accountOptions(selected=""){
-return `<option value="">-- Chưa phân công --</option>`+loadUsers().map(u=>`
-<option value="${esc(u.email)}" ${u.email===selected?"selected":""}>${esc(u.name)} (${esc(u.email)})</option>`).join("");
+return `<option value="">-- Chưa phân công --</option>`+
+loadUsers().map(u=>`
+<option value="${esc(u.email)}" ${u.email===selected?"selected":""}>${esc(u.name)} (${esc(u.email)})</option>
+`).join("");
 }
+
 function positionSelect(label,key){
 return `<label>${label}</label><select id="pos_${key}">${accountOptions(db.positions[key])}</select>`;
 }
+
 function adminPage(){
 if(!isAdmin())return "<p>Không có quyền truy cập.</p>";
+
 const users=loadUsers();
+
 const rows=users.map((u,i)=>`
-<tr><td>${i+1}</td><td>${esc(u.name)}</td><td>${esc(u.email)}</td><td>${esc(u.role||"USER")}</td>
-<td><select id="role_${esc(u.id)}">${["USER","GVCN","ADMIN"].map(r=>`<option ${u.role===r?"selected":""}>${r}</option>`).join("")}</select></td>
-<td><button onclick="changeRole('${u.id}')">Lưu</button></td></tr>`).join("");
+<tr>
+<td>${i+1}</td>
+<td>${esc(u.name)}</td>
+<td>${esc(u.email)}</td>
+<td>${esc(u.role||"USER")}</td>
+<td>
+<select id="role_${esc(u.id)}">
+${["USER","GVCN","ADMIN"].map(r=>`<option ${u.role===r?"selected":""}>${r}</option>`).join("")}
+</select>
+</td>
+<td><button onclick="changeRole('${u.id}')">Lưu</button></td>
+</tr>`).join("");
+
 const customRows=db.positions.custom.map((p,i)=>`
-<tr><td>${i+1}</td><td>${esc(p.name)}</td><td>${esc(p.email||"Chưa phân công")}</td>
-<td><div class="actions"><button class="secondary" onclick="editCustomPosition('${p.id}')">Sửa</button>
-<button class="danger" onclick="deleteCustomPosition('${p.id}')">Xóa</button></div></td></tr>`).join("");
+<tr>
+<td>${i+1}</td>
+<td>${esc(p.name)}</td>
+<td>${esc(p.email||"Chưa phân công")}</td>
+<td>
+<div class="actions">
+<button class="secondary" onclick="editCustomPosition('${p.id}')">Sửa</button>
+<button class="danger" onclick="deleteCustomPosition('${p.id}')">Xóa</button>
+</div>
+</td>
+</tr>`).join("");
+
 const violationRows=db.violationTypes.map((v,i)=>`
-<tr><td>${i+1}</td><td>${esc(v.name)}</td><td>${v.points}</td>
-<td><div class="actions"><button class="secondary" onclick="editViolationType('${v.id}')">Sửa</button>
-<button class="danger" onclick="deleteViolationType('${v.id}')">Xóa</button></div></td></tr>`).join("");
+<tr>
+<td>${i+1}</td>
+<td>${esc(v.name)}</td>
+<td>${v.points}</td>
+<td>
+<div class="actions">
+<button class="secondary" onclick="editViolationType('${v.id}')">Sửa</button>
+<button class="danger" onclick="deleteViolationType('${v.id}')">Xóa</button>
+</div>
+</td>
+</tr>`).join("");
 
 return `
 ${panel("🏫 Cài đặt lớp học",`
-<form onsubmit="saveSettings(event)"><label>Tên lớp</label><input id="className" value="${esc(db.settings.className)}" required><button style="margin-top:12px">Lưu</button></form>
+<form onsubmit="saveSettings(event)">
+<label>Tên lớp</label>
+<input id="className" value="${esc(db.settings.className)}" required>
+<button style="margin-top:12px">Lưu</button>
+</form>
 `)}
+
 ${panel("👨‍🏫 Phân công GVCN",`
-<form onsubmit="addTeacher(event)"><label>Email tài khoản GVCN</label><input id="teacherEmail" type="email" required><button style="margin-top:12px">Thêm GVCN</button></form>
-<hr>${db.teachers.map(t=>`<span class="tag">${esc(t)}</span>`).join(" ")}
+<form onsubmit="addTeacher(event)">
+<label>Email tài khoản GVCN</label>
+<input id="teacherEmail" type="email" required>
+<button style="margin-top:12px">Thêm GVCN</button>
+</form>
+<hr>
+${db.teachers.map(t=>`<span class="tag">${esc(t)}</span>`).join(" ")}
 `)}
+
 ${panel("🎖️ Phân công chức vụ lớp",`
 <form onsubmit="savePositions(event)">
 ${positionSelect("Lớp trưởng","president")}
 ${positionSelect("Lớp phó lao động","viceLabor")}
 ${positionSelect("Lớp phó học tập","viceStudy")}
 ${positionSelect("Lớp phó kỉ luật","viceDiscipline")}
+
 <label>Sao đỏ (có thể chọn nhiều người)</label>
-<select id="redStars" multiple size="5">${users.map(u=>`<option value="${esc(u.email)}" ${db.positions.redStars.includes(u.email)?"selected":""}>${esc(u.name)} - ${esc(u.email)}</option>`).join("")}</select>
+<select id="redStars" multiple size="5">
+${users.map(u=>`
+<option value="${esc(u.email)}" ${db.positions.redStars.includes(u.email)?"selected":""}>${esc(u.name)} - ${esc(u.email)}</option>
+`).join("")}
+</select>
+
 <p class="small muted">Giữ Ctrl để chọn nhiều tài khoản trên máy tính.</p>
 <button style="margin-top:12px">Lưu chức vụ</button>
 </form>
 `)}
+
 ${panel("🆕 Tạo chức vụ mới",`
 <p class="small muted">Có thể thêm cán sự môn học, phụ trách văn nghệ, phụ trách thể thao...</p>
+
 <form onsubmit="addCustomPosition(event)">
-<label>Tên chức vụ</label><input id="customPositionName" required>
-<label>Tài khoản được phân công</label><select id="customPositionEmail">${accountOptions()}</select>
+<label>Tên chức vụ</label>
+<input id="customPositionName" required>
+<label>Tài khoản được phân công</label>
+<select id="customPositionEmail">${accountOptions()}</select>
 <button style="margin-top:12px">Thêm chức vụ</button>
-</form><hr><h4>Danh sách chức vụ bổ sung</h4>
+</form>
+
+<hr>
+<h4>Danh sách chức vụ bổ sung</h4>
 ${table(["STT","Chức vụ","Tài khoản","Thao tác"],customRows)}
 `)}
+
 ${panel("🏆 Phân công tổ trưởng và tổ phó",`
 <form onsubmit="saveGroupPositions(event)">
-${[1,2,3,4].map(g=>`<div class="grid2">
-<div><label>Tổ ${g} - Tổ trưởng</label><select id="leader_${g}">${accountOptions(db.groupLeaders[g])}</select></div>
-<div><label>Tổ ${g} - Tổ phó</label><select id="deputy_${g}">${accountOptions(db.groupDeputies[g])}</select></div>
-</div>`).join("")}
+${[1,2,3,4].map(g=>`
+<div class="grid2">
+<div>
+<label>Tổ ${g} - Tổ trưởng</label>
+<select id="leader_${g}">${accountOptions(db.groupLeaders[g])}</select>
+</div>
+<div>
+<label>Tổ ${g} - Tổ phó</label>
+<select id="deputy_${g}">${accountOptions(db.groupDeputies[g])}</select>
+</div>
+</div>
+`).join("")}
 <button style="margin-top:15px">Lưu phân công tổ</button>
 </form>
 `)}
+
 ${panel("⚖️ Cài đặt xếp loại thi đua",`
 <p class="small muted">Xếp loại dựa trên tổng điểm vi phạm của từng học sinh trong tuần. Các ngưỡng dưới đây có thể thay đổi.</p>
+
 <form onsubmit="saveWeeklySettings(event)">
 <div class="form-grid">
 <div><label>Tốt: điểm trừ tối đa</label><input id="rateGood" type="number" min="0" value="${db.weeklySettings.good}" required></div>
@@ -1249,109 +1996,234 @@ ${panel("⚖️ Cài đặt xếp loại thi đua",`
 <button style="margin-top:12px">Lưu ngưỡng xếp loại</button>
 </form>
 `)}
+
 ${panel("🚫 Quản lý loại vi phạm và điểm trừ",`
 <form onsubmit="addViolationType(event)">
-<label>Tên vi phạm mới</label><input id="newViolationName" required placeholder="Ví dụ: Không hoàn thành nhiệm vụ">
-<label>Số điểm trừ</label><input id="newViolationPoints" type="number" min="0" step="1" value="1" required>
+<label>Tên vi phạm mới</label>
+<input id="newViolationName" required placeholder="Ví dụ: Không hoàn thành nhiệm vụ">
+<label>Số điểm trừ</label>
+<input id="newViolationPoints" type="number" min="0" step="1" value="1" required>
 <button style="margin-top:12px">Thêm loại vi phạm</button>
-</form><hr>
+</form>
+<hr>
 ${table(["STT","Loại vi phạm","Điểm trừ","Thao tác"],violationRows)}
 `)}
+
 ${panel("👥 Quản lý tài khoản",table(["STT","Họ tên","Email","Vai trò hiện tại","Vai trò mới","Thao tác"],rows))}
+
 ${panel("💾 Sao lưu và khôi phục",`
 <div class="toolbar">
 <button onclick="backupData()">Tải bản sao lưu JSON</button>
-<label class="secondary" style="padding:10px;border-radius:8px;cursor:pointer">Khôi phục JSON
-<input type="file" accept=".json" onchange="restoreData(event)" hidden></label>
+<label class="secondary" style="padding:10px;border-radius:8px;cursor:pointer">
+Khôi phục JSON
+<input type="file" accept=".json" onchange="restoreData(event)" hidden>
+</label>
 </div>
 `)}
 `;
 }
 
 function saveWeeklySettings(e){
-e.preventDefault();if(!isAdmin())return;
-const good=Number($("rateGood").value),fair=Number($("rateFair").value),pass=Number($("ratePass").value);
-if(![good,fair,pass].every(Number.isInteger)||good<0||fair<good||pass<fair)return alert("Ngưỡng điểm phải là số nguyên không âm và theo thứ tự Tốt ≤ Khá ≤ Đạt.");
-db.weeklySettings={good,fair,pass};
-saveData();alert("Đã cập nhật ngưỡng xếp loại.");goPage("admin");
+e.preventDefault();
+if(!isAdmin())return;
+
+const good=Number($("rateGood").value);
+const fair=Number($("rateFair").value);
+const pass=Number($("ratePass").value);
+
+if(![good,fair,pass].every(Number.isInteger)||good<0||fair<good||pass<fair){
+return alert("Ngưỡng điểm phải là số nguyên không âm và theo thứ tự Tốt ≤ Khá ≤ Đạt.");
 }
+
+db.weeklySettings={good,fair,pass};
+saveData();
+alert("Đã cập nhật ngưỡng xếp loại.");
+goPage("admin");
+}
+
 function addViolationType(e){
-e.preventDefault();if(!isAdmin())return;
+e.preventDefault();
+if(!isAdmin())return;
+
 const name=$("newViolationName").value.trim();
 const points=Number($("newViolationPoints").value);
-if(!name||!Number.isInteger(points)||points<0)return alert("Thông tin loại vi phạm không hợp lệ.");
-if(db.violationTypes.some(v=>v.name.toLowerCase()===name.toLowerCase()))return alert("Loại vi phạm đã tồn tại.");
-db.violationTypes.push({id:uid(),name,points});
-saveData();goPage("admin");
+
+if(!name||!Number.isInteger(points)||points<0){
+return alert("Thông tin loại vi phạm không hợp lệ.");
 }
+
+if(db.violationTypes.some(v=>v.name.toLowerCase()===name.toLowerCase())){
+return alert("Loại vi phạm đã tồn tại.");
+}
+
+db.violationTypes.push({id:uid(),name,points});
+saveData();
+goPage("admin");
+}
+
 function editViolationType(id){
 if(!isAdmin())return;
-const v=db.violationTypes.find(x=>x.id===id);if(!v)return;
-const name=prompt("Tên loại vi phạm:",v.name);if(name===null)return;
-const points=prompt("Số điểm trừ:",v.points);if(points===null)return;
-if(!name.trim()||!Number.isInteger(Number(points))||Number(points)<0)return alert("Dữ liệu không hợp lệ.");
-v.name=name.trim();v.points=Number(points);
-saveData();goPage("admin");
+
+const v=db.violationTypes.find(x=>x.id===id);
+if(!v)return;
+
+const name=prompt("Tên loại vi phạm:",v.name);
+if(name===null)return;
+
+const points=prompt("Số điểm trừ:",v.points);
+if(points===null)return;
+
+if(!name.trim()||!Number.isInteger(Number(points))||Number(points)<0){
+return alert("Dữ liệu không hợp lệ.");
 }
+
+v.name=name.trim();
+v.points=Number(points);
+
+saveData();
+goPage("admin");
+}
+
 function deleteViolationType(id){
 if(!isAdmin())return;
+
 if(!confirm("Xóa loại vi phạm này khỏi danh sách lựa chọn? Các bản ghi vi phạm cũ vẫn được giữ."))return;
+
 db.violationTypes=db.violationTypes.filter(v=>v.id!==id);
-saveData();goPage("admin");
+saveData();
+goPage("admin");
 }
+
 function savePositions(e){
-e.preventDefault();if(!isAdmin())return;
-["president","viceLabor","viceStudy","viceDiscipline"].forEach(key=>db.positions[key]=$("pos_"+key).value);
+e.preventDefault();
+if(!isAdmin())return;
+
+["president","viceLabor","viceStudy","viceDiscipline"].forEach(key=>{
+db.positions[key]=$("pos_"+key).value;
+});
+
 db.positions.redStars=[...$("redStars").selectedOptions].map(o=>o.value);
-saveData();alert("Đã lưu chức vụ lớp.");goPage("admin");
+
+saveData();
+alert("Đã lưu chức vụ lớp.");
+goPage("admin");
 }
+
 function addCustomPosition(e){
-e.preventDefault();if(!isAdmin())return;
-const name=$("customPositionName").value.trim(),email=$("customPositionEmail").value;
+e.preventDefault();
+if(!isAdmin())return;
+
+const name=$("customPositionName").value.trim();
+const email=$("customPositionEmail").value;
+
 if(!name)return alert("Bạn chưa nhập tên chức vụ.");
+
 db.positions.custom.push({id:uid(),name,email});
-saveData();alert("Đã thêm chức vụ mới.");goPage("admin");
+
+saveData();
+alert("Đã thêm chức vụ mới.");
+goPage("admin");
 }
+
 function editCustomPosition(id){
 if(!isAdmin())return;
-const p=db.positions.custom.find(x=>x.id===id);if(!p)return;
-const name=prompt("Nhập tên chức vụ:",p.name);if(name===null)return;
+
+const p=db.positions.custom.find(x=>x.id===id);
+if(!p)return;
+
+const name=prompt("Nhập tên chức vụ:",p.name);
+if(name===null)return;
+
 if(!name.trim())return alert("Tên chức vụ không được để trống.");
-const email=prompt("Nhập email tài khoản được phân công:",p.email||"");if(email===null)return;
+
+const email=prompt("Nhập email tài khoản được phân công:",p.email||"");
+if(email===null)return;
+
 const normalized=email.trim().toLowerCase();
-if(normalized&&!loadUsers().some(u=>u.email===normalized))return alert("Email này chưa có tài khoản.");
-p.name=name.trim();p.email=normalized;saveData();goPage("admin");
+
+if(normalized&&!loadUsers().some(u=>u.email===normalized)){
+return alert("Email này chưa có tài khoản.");
 }
+
+p.name=name.trim();
+p.email=normalized;
+
+saveData();
+goPage("admin");
+}
+
 function deleteCustomPosition(id){
 if(!isAdmin())return;
+
 if(!confirm("Bạn chắc chắn muốn xóa chức vụ này?"))return;
-db.positions.custom=db.positions.custom.filter(p=>p.id!==id);saveData();goPage("admin");
+
+db.positions.custom=db.positions.custom.filter(p=>p.id!==id);
+saveData();
+goPage("admin");
 }
+
 function saveGroupPositions(e){
-e.preventDefault();if(!isAdmin())return;
+e.preventDefault();
+if(!isAdmin())return;
+
 for(let g=1;g<=4;g++){
 db.groupLeaders[g]=$("leader_"+g).value;
 db.groupDeputies[g]=$("deputy_"+g).value;
 }
-saveData();alert("Đã lưu phân công tổ.");goPage("admin");
+
+saveData();
+alert("Đã lưu phân công tổ.");
+goPage("admin");
 }
-function changeRole(id){
+
+async function changeRole(id){
 if(!isAdmin())return;
-const users=loadUsers(),u=users.find(x=>x.id===id);if(!u)return;
+
+const users=loadUsers();
+const u=users.find(x=>x.id===id);
+if(!u)return;
+
 const role=$("role_"+id).value;
-if(ADMIN_EMAILS.includes(u.email)&&role!=="ADMIN")return alert("Không thể hạ quyền ADMIN cố định.");
-u.role=role;saveUsers(users);goPage("admin");
+
+if(ADMIN_EMAILS.includes((u.email||"").toLowerCase())&&role!=="ADMIN"){
+return alert("Không thể hạ quyền ADMIN cố định.");
 }
+
+u.role=role;
+
+if(await saveUsers(users)){
+if(currentUser&&currentUser.uid===id){
+currentUser.role=role;
+$("userRole").textContent=roleName();
+}
+goPage("admin");
+}
+}
+
 function addTeacher(e){
-e.preventDefault();if(!isAdmin())return;
+e.preventDefault();
+if(!isAdmin())return;
+
 const email=$("teacherEmail").value.trim().toLowerCase();
-if(!loadUsers().some(u=>u.email===email))return alert("Email chưa có tài khoản.");
-if(!db.teachers.includes(email))db.teachers.push(email);
-saveData();goPage("admin");
+
+if(!loadUsers().some(u=>u.email===email)){
+return alert("Email chưa có tài khoản.");
 }
+
+if(!db.teachers.includes(email))db.teachers.push(email);
+
+saveData();
+goPage("admin");
+}
+
 function saveSettings(e){
-e.preventDefault();if(!isAdmin())return;
-db.settings.className=$("className").value.trim();saveData();goPage("admin");
+e.preventDefault();
+if(!isAdmin())return;
+
+db.settings.className=$("className").value.trim();
+
+saveData();
+goPage("admin");
 }
 
 /* SỬA / XÓA DỮ LIỆU */
@@ -1359,47 +2231,84 @@ db.settings.className=$("className").value.trim();saveData();goPage("admin");
 function editItem(kind,id){
 const key=COLLECTIONS[kind];
 const item=db[key]?.find(x=>x.id===id);
+
 if(!item||!canEditItem(kind,item))return;
+
 const fields={
 students:["code","name","gender","dob","phone"],
 grades:["student","subject","type","score"],
 fund:["type","amount","date","description"],
 groups:["group","week","score","content"]
 }[kind];
+
 if(!fields)return;
+
 const updated={};
+
 for(const field of fields){
 const value=prompt("Nhập giá trị mới cho "+field+":",item[field]??"");
 if(value===null)return;
+
 if(["group","week","score","amount"].includes(field)){
-if(value.trim()===""||!Number.isFinite(Number(value)))return alert("Giá trị không hợp lệ.");
+if(value.trim()===""||!Number.isFinite(Number(value))){
+return alert("Giá trị không hợp lệ.");
+}
 updated[field]=Number(value);
-}else updated[field]=value;
+}else{
+updated[field]=value;
 }
-if(kind==="students"&&db.students.some(s=>s.id!==id&&s.code.toLowerCase()===String(updated.code).toLowerCase()))return alert("Mã học sinh đã tồn tại.");
-Object.assign(item,updated);saveData();goPage(currentPage);
 }
+
+if(kind==="students"&&db.students.some(s=>
+s.id!==id&&s.code.toLowerCase()===String(updated.code).toLowerCase()
+)){
+return alert("Mã học sinh đã tồn tại.");
+}
+
+Object.assign(item,updated);
+saveData();
+goPage(currentPage);
+}
+
 function deleteItem(kind,id){
 const key=COLLECTIONS[kind];
 const item=db[key]?.find(x=>x.id===id);
+
 if(!item||!canEditItem(kind,item))return;
+
 if(!confirm("Bạn chắc chắn muốn xóa dữ liệu này?"))return;
-db[key]=db[key].filter(x=>x.id!==id);saveData();goPage(currentPage);
+
+db[key]=db[key].filter(x=>x.id!==id);
+
+saveData();
+goPage(currentPage);
 }
 
 /* TÌM KIẾM VÀ XUẤT CSV */
 
 function searchTable(inputId,tableId){
-const input=$(inputId),tableElement=$(tableId);
+const input=$(inputId);
+const tableElement=$(tableId);
+
 if(!input||!tableElement)return;
+
 const q=input.value.toLowerCase();
+
 tableElement.querySelectorAll("tbody tr").forEach(row=>{
 row.style.display=row.textContent.toLowerCase().includes(q)?"":"none";
 });
 }
+
 function exportStudents(){
-const rows=[["MaHS","HoTen","GioiTinh","NgaySinh","SDT"],...db.students.map(s=>[s.code,s.name,s.gender,s.dob,s.phone])];
-const csv="\uFEFF"+rows.map(row=>row.map(v=>'"'+String(v??"").replace(/"/g,'""')+'"').join(",")).join("\r\n");
+const rows=[
+["MaHS","HoTen","GioiTinh","NgaySinh","SDT"],
+...db.students.map(s=>[s.code,s.name,s.gender,s.dob,s.phone])
+];
+
+const csv="\uFEFF"+rows.map(row=>
+row.map(v=>'"'+String(v??"").replace(/"/g,'""')+'"').join(",")
+).join("\r\n");
+
 downloadBlob(csv,"TeachVN_HocSinh.csv","text/csv;charset=utf-8");
 }
 
@@ -1407,36 +2316,92 @@ downloadBlob(csv,"TeachVN_HocSinh.csv","text/csv;charset=utf-8");
 
 function backupData(){
 if(!isAdmin())return;
-const backup={version:5,date:new Date().toISOString(),users:loadUsers(),data:db};
+
+const backup={
+version:5,
+date:new Date().toISOString(),
+users:loadUsers(),
+data:db
+};
+
 downloadBlob(JSON.stringify(backup,null,2),"TeachVN_Backup.json","application/json");
 }
+
 function restoreData(e){
 if(!isAdmin())return;
-const file=e.target.files[0];if(!file)return;
+
+const file=e.target.files[0];
+if(!file)return;
+
 const reader=new FileReader();
+
 reader.onload=function(){
 try{
 const backup=JSON.parse(reader.result);
-if(!backup.data||!Array.isArray(backup.data.students))throw new Error("Cấu trúc file không hợp lệ.");
+
+if(!backup.data||!Array.isArray(backup.data.students)){
+throw new Error("Cấu trúc file không hợp lệ.");
+}
+
 if(!confirm("Khôi phục sẽ thay thế dữ liệu hiện tại. Tiếp tục?"))return;
+
 const base=freshData();
+
 db={...base,...backup.data};
+
 db.positions={...base.positions,...(backup.data.positions||{})};
 db.positions.redStars=Array.isArray(db.positions.redStars)?db.positions.redStars:[];
 db.positions.custom=Array.isArray(db.positions.custom)?db.positions.custom:[];
 db.weeklyStudentRecords=Array.isArray(db.weeklyStudentRecords)?db.weeklyStudentRecords:[];
 db.violationTypes=Array.isArray(db.violationTypes)&&db.violationTypes.length?db.violationTypes:base.violationTypes;
 db.weeklySettings={...base.weeklySettings,...(backup.data.weeklySettings||{})};
-if(Array.isArray(backup.users))saveUsers(backup.users);
-saveData();alert("Khôi phục thành công.");goPage("dashboard");
-}catch(error){alert("Lỗi khôi phục: "+error.message)}
+
+saveData();
+alert("Đã khôi phục dữ liệu lớp học.");
+goPage("dashboard");
+
+}catch(error){
+alert("Lỗi khôi phục: "+error.message);
+}
 };
+
 reader.readAsText(file);
 }
 
-/* KHỞI ĐỘNG */
+/* KHỞI ĐỘNG FIREBASE */
 
 showAuth("login");
+
+auth.onAuthStateChanged(async function(firebaseUser){
+if(authActionInProgress)return;
+
+if(!firebaseUser){
+currentUser=null;
+usersCache=[];
+$("app").classList.add("hidden");
+$("auth").classList.remove("hidden");
+return;
+}
+
+try{
+currentUser=await loadUserProfile(firebaseUser);
+
+if(ADMIN_EMAILS.includes((currentUser.email||"").toLowerCase())){
+currentUser.role="ADMIN";
+}
+
+await refreshUsers();
+await loadCloudData();
+enterApp();
+
+}catch(error){
+console.error(error);
+$("authMessage").textContent=firebaseErrorMessage(error);
+$("app").classList.add("hidden");
+$("auth").classList.remove("hidden");
+}
+});
+
 </script>
 </body>
 </html>
